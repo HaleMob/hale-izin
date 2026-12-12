@@ -474,6 +474,7 @@ document.addEventListener('keydown', e => { if (e.key==='Escape') closeModal(); 
 /* ---------- Router ---------- */
 let VIEW = null, PANEL_F = {birim:'TÜMÜ', q:'', sirala:'ad'}, PERS_F = {aktif:true, q:''}, ONAY_TUMU = false;
 function navFor(u){
+  if (PTY && PTY.ptRol === 'musavir') return [['puantaj','Puantaj','grid']];
   const n = [];
   if (u.izinTakip) n.push(['izinlerim','İzinlerim','cal']);
   if (isApprover(u)) n.push(['onay','Onaylar','inbox']);
@@ -491,7 +492,7 @@ function render(){
   const u = me();
   if (PTY === null && !PTY_YUK) ptYetkiAl();
   const nav = navFor(u);
-  if (!VIEW || !nav.some(n=>n[0]===VIEW)) VIEW = nav[0][0];
+  if (!VIEW || !nav.some(n=>n[0]===VIEW)) VIEW = nav.length ? nav[0][0] : null;
   const b = bekleyenler(u);
   const navBtns = cls => nav.map(([k,t,i]) => `<button class="${VIEW===k?'on':''}" onclick="go('${k}')">${ic(i, cls?22:18)}<span>${t}</span>${k==='onay'&&b?`<span class="badge">${b}</span>`:''}</button>`).join('');
   app.innerHTML = `
@@ -501,7 +502,7 @@ function render(){
       <button class="who" onclick="hesabim()" title="Hesabım" style="background:none;border:0;color:inherit;cursor:pointer;padding:0"><div class="nm"><b>${esc(u.ad)}</b><span>${esc(ROLLER[u.rol])}</span></div><div class="av">${initials(u.ad)}</div></button>
       <button class="iconbtn" title="Yenile" onclick="run(async()=>{await call('veri');render();toast('Veriler güncellendi.','ok')})"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
     </header>
-    <main>${({izinlerim:viewMine, onay:viewOnay, ekip:viewEkip, panel:viewPanel, personel:viewPersonel, puantaj:viewPuantaj})[VIEW]()}</main>
+    <main>${VIEW ? ({izinlerim:viewMine, onay:viewOnay, ekip:viewEkip, panel:viewPanel, personel:viewPersonel, puantaj:viewPuantaj})[VIEW]() : (PTY === null || PTY_YUK ? '<p class="sub">Yükleniyor...</p>' : '<div class="empty">Bu hesapta görüntülenecek bir bölüm yok.</div>')}</main>
     ${nav.length>1?`<nav class="bnav">${navBtns(true)}</nav>`:''}`;
   if (VIEW === 'puantaj' && PTD && PTD.ay !== PT_KAYDIR){ PT_KAYDIR = PTD.ay; ptKaydir(); }
 }
@@ -1021,7 +1022,7 @@ const ptMesaiTxt = n => (Math.round(n*2)/2).toLocaleString('tr-TR');
 
 function ptYetkiAl(){
   PTY_YUK = true;
-  call('ptYetki', {}, true).then(j => { PTY = j.ptRol ? j : false; }).catch(() => { PTY = false; }).finally(() => { PTY_YUK = false; render(); });
+  call('ptYetki', {}, true).then(j => { PTY = j.ptRol ? j : false; if (PTY && PTY.ptRol === 'musavir' && PT_AY === TODAY_ISO.slice(0,7)) PT_AY = ptAyKay(PT_AY, -1); }).catch(() => { PTY = false; }).finally(() => { PTY_YUK = false; render(); });
 }
 function ptYukle(ay){
   return run(async () => { const j = await call('ptVeri', {ay}); ptUygula(j.pt); render(); });
@@ -1069,6 +1070,13 @@ function viewPuantaj(){
   const d = PTD, u = me(), kilit = d.kilit;
   const ayBar = `<div class="ptay"><button onclick="PT_AY=ptAyKay(PT_AY,-1);ptYukle(PT_AY)" aria-label="Önceki ay">‹</button><b>${ptAyAd(d.ay)}</b><button onclick="PT_AY=ptAyKay(PT_AY,1);ptYukle(PT_AY)" aria-label="Sonraki ay">›</button></div>`;
   const kilitChip = kilit ? `<span class="chip n" title="${esc(kilit.kilitleyen)} · ${esc(kilit.zaman)}">🔒 Ay kapatıldı</span>` : '';
+
+  // Mali müşavir: yalnızca kapatılmış aylar
+  if (d.rol === 'musavir' && !kilit){
+    return `<h1>Puantaj</h1><p class="sub">Kapatılmış ayların puantajını görüntüleyip Excel olarak indirebilirsiniz.</p>
+      <div class="ptbar">${ayBar}</div>
+      <div class="card"><div class="empty">${ptAyAd(d.ay)} henüz kapatılmadı. Ay kapatıldığında puantaj ve Excel burada görünür.</div></div>`;
+  }
 
   // Personel: sadece kendi aylık cetveli
   if (d.rol === 'personel'){
@@ -1430,6 +1438,7 @@ async function ptXlsx(X){
 }
 /* Kalan yıllık izin (bugün itibarıyla); yalnızca tam kaydı görülen personel için */
 function ptKalan(p){
+  if (typeof p.kalan === 'number') return Math.round(p.kalan * 2) / 2;
   const u = me(); if (!u || u.rol !== 'admin') return '';
   const pp = api.person(p.id);
   if (!pp || pp.ozet || !pp.izinTakip || !pp.giris) return '';
