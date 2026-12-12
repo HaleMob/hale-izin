@@ -1192,8 +1192,252 @@ function ptKilitle(k){
   run(async () => { const j = await call('ptKilit', {ay:PTD.ay, kilitli:k}); ptUygula(j.pt); render(); toast(esc(j.mesaj),'ok'); });
 }
 
-/* Excel (CSV) */
-function ptExcel(){
+/* Excel (.xlsx) — mali müşavir çıktısı. ExcelJS ilk tıklamada yüklenir; yüklenemezse CSV iner. */
+let PT_XL = null;
+function ptExcelJs(){
+  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  if (!PT_XL) PT_XL = new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = 'vendor/exceljs.min.js';
+    s.onload = () => window.ExcelJS ? ok(window.ExcelJS) : no(new Error('ExcelJS yok'));
+    s.onerror = () => { PT_XL = null; no(new Error('ExcelJS yüklenemedi')); };
+    document.head.appendChild(s);
+  });
+  return PT_XL;
+}
+async function ptExcel(){
+  if (!PTD || !ptGorunen().length){ toast('Excel için gösterilecek personel yok.','warn'); return; }
+  busy(true);
+  try {
+    const X = await ptExcelJs();
+    const buf = await ptXlsx(X);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download = `Hale-Puantaj-${PTD.ay}.xlsx`; document.body.appendChild(a); a.click(); a.remove();
+  } catch(e){
+    ptCsv(); toast('Biçimli Excel hazırlanamadı, düz tablo (CSV) indirildi.','warn');
+  } finally { busy(false); }
+}
+async function ptXlsx(X){
+  const NAVY = 'FF18446B', NAVY_L = 'FFE8EEF4', LINE = 'FFB8C4D0', GRAY = 'FFF5F7F9', TAT = 'FFF1E9FB';
+  const d = PTD, gunler = ptGunler(d.ay), list = ptGorunen(), ayAd = ptAyAd(d.ay).toLocaleUpperCase('tr');
+  const u = me() || {}, kilit = d.kilit, simdi = new Date();
+  const hazirlandi = `${pad(simdi.getDate())}.${pad(simdi.getMonth()+1)}.${simdi.getFullYear()} ${pad(simdi.getHours())}:${pad(simdi.getMinutes())}`;
+  const durum = kilit ? `Ay kapatıldı: ${kilit.kilitleyen} · ${kilit.zaman}` : 'TASLAK · ay henüz kapatılmadı';
+  const argb = h => 'FF' + h.replace('#','').toUpperCase();
+  const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
+  const ince = {style:'thin', color:{argb:LINE}};
+  const kenar = {top:ince, left:ince, bottom:ince, right:ince};
+  const dt = t => { const [y,m,g] = t.split('-').map(Number); return new Date(Date.UTC(y, m-1, g)); };
+  const wb = new X.Workbook();
+  wb.creator = 'Hale Mobilya'; wb.created = simdi;
+
+  function baslik(ws, son, altBaslik){
+    ws.mergeCells(1, 1, 1, son); ws.mergeCells(2, 1, 2, son); ws.mergeCells(3, 1, 3, son);
+    const a = ws.getCell(1, 1); a.value = 'HALE MOBİLYA';
+    a.font = {name:'Calibri', size:16, bold:true, color:{argb:'FFFFFFFF'}}; a.fill = fill(NAVY); a.alignment = {vertical:'middle', indent:1};
+    const b = ws.getCell(2, 1); b.value = 'Hale Mobilya ve Dayanıklı Tüketim Malları Ticaret Limited Şirketi';
+    b.font = {size:10, color:{argb:'FFFFFFFF'}}; b.fill = fill(NAVY); b.alignment = {vertical:'middle', indent:1};
+    const c = ws.getCell(3, 1); c.value = altBaslik;
+    c.font = {size:13, bold:true, color:{argb:NAVY}}; c.fill = fill(NAVY_L); c.alignment = {vertical:'middle', indent:1};
+    ws.getRow(1).height = 26; ws.getRow(2).height = 16; ws.getRow(3).height = 24;
+  }
+  function altBilgi(ws, satir, son){
+    ws.mergeCells(satir, 1, satir, son);
+    const c = ws.getCell(satir, 1);
+    c.value = `${durum}  ·  Hazırlayan: ${u.ad || ''}  ·  ${hazirlandi}`;
+    c.font = {size:9, italic:true, bold:!kilit, color:{argb: kilit ? 'FF6C7884' : 'FFB3261E'}};
+  }
+  function lejant(ws, satir, son){
+    ws.mergeCells(satir, 1, satir, Math.min(son, 6));
+    const h = ws.getCell(satir, 1); h.value = 'KOD AÇIKLAMALARI'; h.font = {bold:true, size:10, color:{argb:NAVY}};
+    Object.keys(PTK).forEach((k, i) => {
+      const r = satir + 1 + Math.floor(i / 2), c = 1 + (i % 2) * 3;
+      const kc = ws.getCell(r, c); kc.value = k; kc.font = {bold:true, size:10, color:{argb:argb(PTK[k][2])}};
+      kc.fill = fill(argb(PTK[k][1])); kc.alignment = {horizontal:'center', vertical:'middle'}; kc.border = kenar;
+      ws.mergeCells(r, c + 1, r, c + 2);
+      const ac = ws.getCell(r, c + 1); ac.value = PTK[k][0]; ac.font = {size:10}; ac.alignment = {vertical:'middle', indent:1};
+    });
+    return satir + 1 + Math.ceil(Object.keys(PTK).length / 2);
+  }
+  function yazdir(ws, tekrar, tekSayfa, dikey){
+    ws.pageSetup = {paperSize:9, orientation: dikey ? 'portrait' : 'landscape', fitToPage:true, fitToWidth:1, fitToHeight: tekSayfa ? 1 : 0,
+      horizontalCentered:true, margins:{left:0.4, right:0.4, top:0.5, bottom:0.5, header:0.25, footer:0.25}, printTitlesRow:tekrar};
+    ws.headerFooter = {oddFooter:`&L&8Hale Mobilya · Puantaj ${ptAyAd(d.ay)}&R&8Sayfa &P / &N`};
+  }
+
+  /* --- Birim sayfaları: günler satırda, personel sütunda --- */
+  const OZ_SATIR = [
+    ['ÇALIŞILAN GÜN (Ç+HÇ+RÇ)', ['Ç','HÇ','RÇ']], ['HAFTA TATİLİ (HT)', ['HT']], ['YILLIK İZİN (Yİ)', ['Yİ']],
+    ['RESMİ TATİL (RT)', ['RT']], ['RESMİ TATİLDE ÇALIŞTI (RÇ)', ['RÇ']], ['HAFTA TATİLİNDE ÇALIŞTI (HÇ)', ['HÇ']],
+    ['RAPORLU (R)', ['R']], ['MAZERET İZNİ (Mİ)', ['Mİ']], ['ÜCRETSİZ İZİN (Üİ)', ['Üİ']], ['DEVAMSIZ (D)', ['D']],
+    ['EKSİK GÜN (R+Üİ+D)', ['R','Üİ','D']]
+  ];
+  const MESAI_FMT = '0.0;-0.0;"–"';
+  const oz = wb.addWorksheet('ÖZET', {properties:{tabColor:{argb:'FF1D7A46'}}, views:[{state:'frozen', xSplit:2, ySplit:4, showGridLines:false}]});
+  const ref = {};   // personel → {sayfa, sütun, satırlar} (özet sayfası formülleri için)
+  const birimler = BIRIMLER.filter(b => list.some(p => p.birim === b));
+  birimler.forEach(birim => {
+    const kisi = list.filter(p => p.birim === birim), son = 2 + kisi.length + 1;
+    const ws = wb.addWorksheet(birim.slice(0, 31), {properties:{tabColor:{argb:NAVY}}, views:[{state:'frozen', xSplit:2, ySplit:5, showGridLines:false}]});
+    baslik(ws, son, `PUANTAJ CETVELİ · ${ayAd} · ${birim}`);
+    ws.getColumn(1).width = 12; ws.getColumn(2).width = 11;
+    kisi.forEach((p, i) => ws.getColumn(3 + i).width = 13);
+    ws.getColumn(son).width = 22;
+    // başlık satırları (4: ad, 5: görev)
+    const h1 = ws.getRow(4), h2 = ws.getRow(5);
+    ws.mergeCells(4, 1, 5, 1); ws.mergeCells(4, 2, 5, 2); ws.mergeCells(4, son, 5, son);
+    h1.getCell(1).value = 'TARİH'; h1.getCell(2).value = 'GÜN'; h1.getCell(son).value = 'AÇIKLAMA';
+    kisi.forEach((p, i) => { h1.getCell(3 + i).value = p.ad.toLocaleUpperCase('tr'); h2.getCell(3 + i).value = p.gorev || ''; });
+    for (let c = 1; c <= son; c++){
+      [h1, h2].forEach((r, j) => { if (j && (c < 3 || c === son)) return; const x = r.getCell(c);
+        x.fill = fill(j ? NAVY_L : NAVY); x.border = kenar;
+        x.font = j ? {size:8, italic:true, color:{argb:NAVY}} : {bold:true, size:9.5, color:{argb:'FFFFFFFF'}};
+        x.alignment = {horizontal:'center', vertical:'middle', wrapText:true}; });
+    }
+    h1.height = 34; h2.height = 15;
+    // günler
+    gunler.forEach((t, gi) => {
+      const r = ws.getRow(6 + gi), tat = d.tatiller[t];
+      r.getCell(1).value = dt(t); r.getCell(1).numFmt = 'dd.mm.yyyy';
+      r.getCell(2).value = GUNLER[P(t).getDay()];
+      const notlar = [];
+      if (tat) notlar.push(tat[0] + (tat[1] ? ' (yarım gün)' : ''));
+      kisi.forEach((p, i) => {
+        const x = r.getCell(3 + i), g = ptKod(p, t), k = g.kayit;
+        x.border = kenar; x.alignment = {horizontal:'center', vertical:'middle'};
+        if (g.yok){ x.value = '—'; x.font = {size:9, color:{argb:'FFB0B8C1'}}; x.fill = fill(GRAY); return; }
+        x.value = g.kod; x.fill = fill(argb(PTK[g.kod][1])); x.font = {bold:true, size:10, color:{argb:argb(PTK[g.kod][2])}};
+        if (k && (k.not || +k.mesai)) x.note = {texts:[{text:[k.not, +k.mesai ? '+' + ptMesaiTxt(+k.mesai) + ' sa fazla mesai' : ''].filter(Boolean).join(' · ')}]};
+        if (k && k.not) notlar.push(p.ad.split(' ')[0] + ': ' + k.not);
+      });
+      const an = r.getCell(son); an.value = notlar.join(' · '); an.font = {size:8.5, color:{argb:'FF3D4A57'}}; an.alignment = {vertical:'middle', wrapText:true};
+      [1, 2, son].forEach(c => { const x = r.getCell(c); x.border = kenar; if (c < 3){ x.font = {size:9.5, bold: !!tat, color:{argb: tat ? 'FF6B3FA0' : 'FF15202B'}}; x.alignment = {horizontal:'center', vertical:'middle'}; } x.fill = fill(tat ? TAT : (gi % 2 ? GRAY : 'FFFFFFFF')); });
+      r.height = 17;
+    });
+    // toplamlar (formül: kod değişirse toplam da değişir)
+    const ilk = 6, sonG = 5 + gunler.length;
+    let s = sonG + 1;
+    const ozSatir = {};
+    const ozRow = (etiket, deger, vurgu) => {
+      const r = ws.getRow(s); ws.mergeCells(s, 1, s, 2);
+      const e = r.getCell(1); e.value = etiket; e.font = {bold:true, size:9, color:{argb: vurgu ? 'FFFFFFFF' : NAVY}};
+      e.alignment = {vertical:'middle', indent:1, wrapText:true};
+      for (let c = 1; c <= son; c++){ const x = r.getCell(c); x.border = kenar; x.fill = fill(vurgu ? NAVY : NAVY_L); }
+      kisi.forEach((p, i) => { const x = r.getCell(3 + i); x.value = deger(p, i); x.alignment = {horizontal:'center', vertical:'middle'}; x.font = {bold:true, size:10, color:{argb: vurgu ? 'FFFFFFFF' : 'FF15202B'}}; });
+      r.height = 18; return s++;
+    };
+    OZ_SATIR.forEach(([etiket, kodlar], oi) => {
+      ozSatir[etiket] = ozRow(etiket, (p, i) => {
+        const kol = ws.getColumn(3 + i).letter, o = ptOzet(p);
+        return {formula: kodlar.map(k => `COUNTIF(${kol}${ilk}:${kol}${sonG},"${k}")`).join('+'), result: kodlar.reduce((t, k) => t + o[k], 0)};
+      }, oi === 0);
+    });
+    ozSatir.fm = ozRow('FAZLA MESAİ (SAAT)', p => { const v = ptOzet(p).fm; return v; });
+    ws.getRow(ozSatir.fm).eachCell(c => { if (typeof c.value === 'number') c.numFmt = MESAI_FMT; });
+    ozSatir.kalan = ozRow('KALAN YILLIK İZİN (BUGÜN)', p => ptKalan(p));
+    kisi.forEach((p, i) => ref[p.id] = {ws: ws.name, kol: ws.getColumn(3 + i).letter, satir: ozSatir});
+    s++;
+    // imza alanı
+    ws.mergeCells(s, 1, s, Math.max(2, Math.floor(son / 2)));
+    ws.mergeCells(s, Math.max(3, Math.floor(son / 2) + 1), s, son);
+    const sorumlu = kisi.length ? ((d.kisiler.find(x => x.id === kisi[0].onayci) || api.person(kisi[0].onayci) || {}).ad || '') : '';
+    ws.getCell(s, 1).value = `Birim Sorumlusu: ${sorumlu}\nİmza:`;
+    ws.getCell(s, Math.max(3, Math.floor(son / 2) + 1)).value = 'İşveren / Yetkili: Hale Mobilya\nKaşe / İmza:';
+    [ws.getCell(s, 1), ws.getCell(s, Math.max(3, Math.floor(son / 2) + 1))].forEach(c => { c.font = {size:9.5}; c.alignment = {vertical:'top', wrapText:true, indent:1}; c.border = kenar; });
+    ws.getRow(s).height = 48; s += 2;
+    s = lejant(ws, s, son) + 1;
+    altBilgi(ws, s, son);
+    yazdir(ws, '4:5', true, kisi.length <= 7);
+  });
+
+  /* --- Özet: herkes tek satır, birim sayfalarındaki toplamlara bağlı --- */
+  const ozKisa = ['SIRA','AD SOYAD','BİRİM','GÖREV','ÇALIŞILAN','HT','Yİ','RT','RÇ','HÇ','R','Mİ','Üİ','D','EKSİK GÜN','F. MESAİ (SA)','KALAN Y. İZİN'];
+  baslik(oz, ozKisa.length, `PUANTAJ ÖZETİ · ${ayAd}`);
+  const oh = oz.getRow(4); oh.height = 30;
+  ozKisa.forEach((t, i) => { const x = oh.getCell(1 + i); x.value = t; x.fill = fill(NAVY); x.border = kenar;
+    x.font = {bold:true, size:9.5, color:{argb:'FFFFFFFF'}}; x.alignment = {horizontal:'center', vertical:'middle', wrapText:true}; });
+  [6, 26, 17, 20].forEach((w, i) => oz.getColumn(1 + i).width = w);
+  for (let c = 5; c <= ozKisa.length; c++) oz.getColumn(c).width = c >= 15 ? 12 : c === 5 ? 11 : 8;
+  let os = 5;
+  birimler.forEach(birim => list.filter(p => p.birim === birim).forEach((p, i) => {
+    const r = oz.getRow(os), R = ref[p.id], o = ptOzet(p), bag = sat => ({formula:`'${R.ws}'!${R.kol}${sat}`});
+    r.getCell(1).value = os - 4; r.getCell(2).value = p.ad; r.getCell(3).value = p.birim; r.getCell(4).value = p.gorev || '';
+    OZ_SATIR.forEach(([etiket, kodlar], j) => r.getCell(5 + j).value = Object.assign(bag(R.satir[etiket]), {result: kodlar.reduce((t, k) => t + o[k], 0)}));
+    r.getCell(5 + OZ_SATIR.length).value = Object.assign(bag(R.satir.fm), {result: o.fm});
+    r.getCell(5 + OZ_SATIR.length).numFmt = MESAI_FMT;
+    const kl = ptKalan(p); r.getCell(6 + OZ_SATIR.length).value = kl === '' ? '' : Object.assign(bag(R.satir.kalan), {result: kl});
+    for (let c = 1; c <= ozKisa.length; c++){ const x = r.getCell(c); x.border = kenar; x.fill = fill(os % 2 ? 'FFFFFFFF' : GRAY);
+      x.font = {size:10, bold: c === 2 || c === 5}; x.alignment = {vertical:'middle', horizontal: c === 2 || c === 4 ? 'left' : 'center', indent: c === 2 || c === 4 ? 1 : 0}; }
+    const e = r.getCell(15); if (o.eks) e.font = {size:10, bold:true, color:{argb:'FFB3261E'}};
+    r.height = 18; os++;
+  }));
+  os++;
+  os = lejant(oz, os, ozKisa.length) + 1;
+  altBilgi(oz, os, ozKisa.length);
+  yazdir(oz, '4:4', true);
+
+  /* --- Fazla mesai cetveli --- */
+  const mk = list.filter(p => ptOzet(p).fm > 0);
+  const ms = wb.addWorksheet('FAZLA MESAİ', {properties:{tabColor:{argb:'FFA5520A'}}, views:[{state:'frozen', xSplit:2, ySplit:4, showGridLines:false}]});
+  const mSon = 2 + Math.max(mk.length, 1) + 1;
+  baslik(ms, mSon, `FAZLA MESAİ CETVELİ (SAAT) · ${ayAd}`);
+  ms.getColumn(1).width = 12; ms.getColumn(2).width = 11; for (let c = 3; c < mSon; c++) ms.getColumn(c).width = 13; ms.getColumn(mSon).width = 30;
+  const mh = ms.getRow(4); mh.height = 34;
+  ['TARİH','GÜN', ...(mk.length ? mk.map(p => p.ad.toLocaleUpperCase('tr')) : ['—']), 'AÇIKLAMA'].forEach((t, i) => { const x = mh.getCell(1 + i); x.value = t; x.fill = fill(NAVY); x.border = kenar;
+    x.font = {bold:true, size:9.5, color:{argb:'FFFFFFFF'}}; x.alignment = {horizontal:'center', vertical:'middle', wrapText:true}; });
+  gunler.forEach((t, gi) => {
+    const r = ms.getRow(5 + gi), notlar = [];
+    r.getCell(1).value = dt(t); r.getCell(1).numFmt = 'dd.mm.yyyy'; r.getCell(2).value = GUNLER[P(t).getDay()];
+    mk.forEach((p, i) => { const k = PTX[p.id + '_' + t], v = k && +k.mesai; const x = r.getCell(3 + i);
+      if (v){ x.value = v; x.numFmt = '0.0'; x.font = {bold:true, color:{argb:'FFA5520A'}}; if (k.not) notlar.push(p.ad.split(' ')[0] + ': ' + k.not); } });
+    r.getCell(mSon).value = notlar.join(' · ');
+    for (let c = 1; c <= mSon; c++){ const x = r.getCell(c); x.border = kenar; x.fill = fill(gi % 2 ? GRAY : 'FFFFFFFF');
+      if (c < mSon) x.alignment = {horizontal:'center', vertical:'middle'}; else { x.font = {size:8.5}; x.alignment = {vertical:'middle', wrapText:true}; } }
+    r.height = 17;
+  });
+  const mt = ms.getRow(5 + gunler.length); ms.mergeCells(mt.number, 1, mt.number, 2);
+  mt.getCell(1).value = 'TOPLAM (SAAT)';
+  mk.forEach((p, i) => { const L = ms.getColumn(3 + i).letter; mt.getCell(3 + i).value = {formula:`SUM(${L}5:${L}${4 + gunler.length})`, result: ptOzet(p).fm}; mt.getCell(3 + i).numFmt = '0.0'; });
+  for (let c = 1; c <= mSon; c++){ const x = mt.getCell(c); x.fill = fill(NAVY); x.border = kenar; x.font = {bold:true, color:{argb:'FFFFFFFF'}}; x.alignment = {horizontal:'center', vertical:'middle'}; }
+  mt.height = 20;
+  if (!mk.length){ const r = ms.getRow(mt.number + 2); ms.mergeCells(r.number, 1, r.number, mSon); r.getCell(1).value = 'Bu ay fazla mesai girilmemiş.'; r.getCell(1).font = {italic:true, color:{argb:'FF6C7884'}}; }
+  altBilgi(ms, mt.number + 3, mSon);
+  yazdir(ms, '4:4');
+
+  /* --- Notlar: elle girilen tüm kayıtlar --- */
+  const ns = wb.addWorksheet('NOTLAR', {views:[{state:'frozen', ySplit:4, showGridLines:false}]});
+  const nk = ['TARİH','GÜN','AD SOYAD','BİRİM','KOD','F. MESAİ','NOT','İŞARETLEYEN'];
+  baslik(ns, nk.length, `ELLE İŞARETLENEN GÜNLER VE NOTLAR · ${ayAd}`);
+  [12, 11, 24, 16, 7, 9, 44, 26].forEach((w, i) => ns.getColumn(1 + i).width = w);
+  const nh = ns.getRow(4); nh.height = 22;
+  nk.forEach((t, i) => { const x = nh.getCell(1 + i); x.value = t; x.fill = fill(NAVY); x.border = kenar; x.font = {bold:true, size:9.5, color:{argb:'FFFFFFFF'}}; x.alignment = {horizontal:'center', vertical:'middle'}; });
+  const ids = {}; list.forEach(p => ids[p.id] = p);
+  const kayit = d.kayitlar.filter(k => ids[k.personelId]).sort((a, b) => a.tarih.localeCompare(b.tarih) || ids[a.personelId].ad.localeCompare(ids[b.personelId].ad, 'tr'));
+  kayit.forEach((k, i) => {
+    const r = ns.getRow(5 + i), p = ids[k.personelId];
+    r.values = [dt(k.tarih), GUNLER[P(k.tarih).getDay()], p.ad, p.birim, k.kod || '', +k.mesai || '', k.not || '', `${k.giren || ''} · ${k.zaman || ''}`];
+    r.getCell(1).numFmt = 'dd.mm.yyyy'; if (+k.mesai) r.getCell(6).numFmt = '0.0';
+    for (let c = 1; c <= nk.length; c++){ const x = r.getCell(c); x.border = kenar; x.fill = fill(i % 2 ? GRAY : 'FFFFFFFF'); x.font = {size:9.5};
+      x.alignment = {vertical:'middle', wrapText: c === 7, horizontal: [1,2,5,6].includes(c) ? 'center' : 'left'}; }
+    if (k.kod && PTK[k.kod]){ const x = r.getCell(5); x.fill = fill(argb(PTK[k.kod][1])); x.font = {bold:true, size:10, color:{argb:argb(PTK[k.kod][2])}}; }
+  });
+  if (!kayit.length){ ns.mergeCells(5, 1, 5, nk.length); ns.getCell(5, 1).value = 'Bu ay elle işaretlenen gün yok; tüm günler otomatik kurala göre.'; ns.getCell(5, 1).font = {italic:true, color:{argb:'FF6C7884'}}; }
+  altBilgi(ns, 6 + Math.max(kayit.length, 1), nk.length);
+  yazdir(ns, '4:4');
+
+  wb.views = [{activeTab: 0}];
+  return wb.xlsx.writeBuffer();
+}
+/* Kalan yıllık izin (bugün itibarıyla); yalnızca tam kaydı görülen personel için */
+function ptKalan(p){
+  const u = me(); if (!u || u.rol !== 'admin') return '';
+  const pp = api.person(p.id);
+  if (!pp || pp.ozet || !pp.izinTakip || !pp.giris) return '';
+  return Math.round(bakiye(pp).kalan * 2) / 2;
+}
+
+/* Düz tablo (CSV) — Excel kütüphanesi yüklenemezse */
+function ptCsv(){
   const gunler = ptGunler(PTD.ay), list = ptGorunen();
   const head = ['Ad Soyad','Birim','Görev', ...gunler.map(t => +t.slice(8)), 'Çalışılan','HT','Yİ','RT','RÇ','HÇ','R','Mİ','Üİ','D','Eksik gün','Fazla mesai (sa)','Notlar'];
   const rows = list.map(p => {
