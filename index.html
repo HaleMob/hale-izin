@@ -274,6 +274,16 @@ svg.i{width:18px;height:18px;flex:none}
 .pcet .sig{margin-top:8px}.pcet .sig div{min-height:62px;font-size:8.5pt;padding:6px}
 .pcet .lgl{font-size:7.5pt}
 
+
+/* ---------- prim ---------- */
+.pin{height:32px;border:1px solid #d4dbe3;border-radius:8px;padding:0 7px;background:#fff;min-width:0;width:100%;font-size:13px}
+.ap .facts.prf{grid-template-columns:repeat(4,1fr)}
+.prl{display:none}
+.prl .it{display:flex;gap:10px;padding:10px 2px;border-top:1px solid var(--line);align-items:flex-start}
+.prl .it .sp{flex:1;min-width:0}
+.proz{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.proz summary{cursor:pointer}
+@media (max-width:640px){ .ap .facts.prf{grid-template-columns:repeat(2,1fr)} .prt{display:none} .prl{display:block} }
 /* print form */
 #print{display:none}
 @media print{
@@ -305,6 +315,7 @@ svg.i{width:18px;height:18px;flex:none}
 <div id="print"></div>
 <div class="toasts" id="toasts"></div>
 
+<script src="prim-motor.js?v=1"></script>
 <script>
 /* =====================================================================
    HALE MOBİLYA · YILLIK İZİN TAKİP — PROTOTİP
@@ -411,7 +422,7 @@ async function call(islem, data = {}, sessiz = false){
   } finally { if (!sessiz) busy(false); }
 }
 async function run(fn){ try { await fn(); } catch(e){ toast(esc(e.message), 'warn'); } }
-function oturumBitti(){ PTY = null; PTD = null; PT_KAYDIR = ''; TOKEN = null; lsSet(TKEY, null); S = {people:[], requests:[], user:null}; closeModal(); render(); }
+function oturumBitti(){ PTY = null; PTD = null; PRY = null; PRD = null; PRE = null; PT_KAYDIR = ''; TOKEN = null; lsSet(TKEY, null); S = {people:[], requests:[], user:null}; closeModal(); render(); }
 
 const api = {
   person: id => S.people.find(p => p.id === id),
@@ -452,7 +463,8 @@ const I = {
   warn:'<path d="M12 4 2 20h20L12 4Zm0 6v4m0 3v.5"/>',
   dl:'<path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/>',
   edit:'<path d="M4 20h4L19 9l-4-4L4 16v4Z"/>',
-  grid:'<path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16M15 4v16"/>'
+  grid:'<path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16M15 4v16"/>',
+  coin:'<circle cx="12" cy="12" r="9"/><path d="M9.5 7.5v9M9.5 11l5-2M9.5 14l5-2M14.5 16.5c-1 .6-2.6.5-5-.5"/>'
 };
 const ic = (n, s=18) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
 
@@ -474,13 +486,14 @@ document.addEventListener('keydown', e => { if (e.key==='Escape') closeModal(); 
 /* ---------- Router ---------- */
 let VIEW = null, PANEL_F = {birim:'TÜMÜ', q:'', sirala:'ad'}, PERS_F = {aktif:true, q:''}, ONAY_TUMU = false;
 function navFor(u){
-  if (PTY && PTY.ptRol === 'musavir') return [['puantaj','Puantaj','grid']];
+  if (PTY && PTY.ptRol === 'musavir') return [['puantaj','Puantaj','grid']].concat(PRY ? [['prim','Prim','coin']] : []);
   const n = [];
   if (u.izinTakip) n.push(['izinlerim','İzinlerim','cal']);
   if (isApprover(u)) n.push(['onay','Onaylar','inbox']);
   if (u.rol === 'yonetici') n.push(['ekip','Ekibim','users']);
   if (u.rol === 'admin'){ n.push(['panel','Panel','chart']); n.push(['personel','Personel','users']); }
   if (PTY && (PTY.ptRol !== 'personel' || PTY.ptKendi)) n.push(['puantaj', PTY.ptRol === 'personel' ? 'Puantajım' : 'Puantaj', 'grid']);
+  if (PRY) n.push(['prim','Prim','coin']);
   return n;
 }
 function go(v){ VIEW = v; render(); window.scrollTo(0,0); }
@@ -491,6 +504,7 @@ function render(){
   if (SIFRE_ZORUNLU){ app.innerHTML = viewSifre(true); return; }
   const u = me();
   if (PTY === null && !PTY_YUK) ptYetkiAl();
+  if (PRY === null && !PRY_YUK) prYetkiAl();
   const nav = navFor(u);
   if (!VIEW || !nav.some(n=>n[0]===VIEW)) VIEW = nav.length ? nav[0][0] : null;
   const b = bekleyenler(u);
@@ -502,7 +516,7 @@ function render(){
       <button class="who" onclick="hesabim()" title="Hesabım" style="background:none;border:0;color:inherit;cursor:pointer;padding:0"><div class="nm"><b>${esc(u.ad)}</b><span>${esc(ROLLER[u.rol])}</span></div><div class="av">${initials(u.ad)}</div></button>
       <button class="iconbtn" title="Yenile" onclick="run(async()=>{await call('veri');render();toast('Veriler güncellendi.','ok')})"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
     </header>
-    <main>${VIEW ? ({izinlerim:viewMine, onay:viewOnay, ekip:viewEkip, panel:viewPanel, personel:viewPersonel, puantaj:viewPuantaj})[VIEW]() : (PTY === null || PTY_YUK ? '<p class="sub">Yükleniyor...</p>' : '<div class="empty">Bu hesapta görüntülenecek bir bölüm yok.</div>')}</main>
+    <main>${VIEW ? ({izinlerim:viewMine, onay:viewOnay, ekip:viewEkip, panel:viewPanel, personel:viewPersonel, puantaj:viewPuantaj, prim:viewPrim})[VIEW]() : (PTY === null || PTY_YUK || PRY === null || PRY_YUK ? '<p class="sub">Yükleniyor...</p>' : '<div class="empty">Bu hesapta görüntülenecek bir bölüm yok.</div>')}</main>
     ${nav.length>1?`<nav class="bnav">${navBtns(true)}</nav>`:''}`;
   if (VIEW === 'puantaj' && PTD && PTD.ay !== PT_KAYDIR){ PT_KAYDIR = PTD.ay; ptKaydir(); }
 }
@@ -527,7 +541,7 @@ function girisYap(e){
   const k = document.getElementById('lu').value.trim(), s = document.getElementById('lp').value;
   run(async () => {
     const j = await call('giris', {kullaniciAdi:k, sifre:s});
-    TOKEN = j.token; lsSet(TKEY, TOKEN); PTY = null; PTD = null; PT_KAYDIR = ''; SIFRE_ZORUNLU = !!j.sifreDegistir; VIEW = null; render();
+    TOKEN = j.token; lsSet(TKEY, TOKEN); PTY = null; PTD = null; PRY = null; PRD = null; PRE = null; PT_KAYDIR = ''; SIFRE_ZORUNLU = !!j.sifreDegistir; VIEW = null; render();
   });
 }
 function viewSifre(zorunlu){
@@ -919,11 +933,13 @@ function duzenle(pid){
       <label class="chk"><input type="checkbox" id="e_acilis" ${p.acilisKontrol?'checked':''}> Önceki kullanım kontrol edildi</label>
       <label class="chk"><input type="checkbox" id="e_takip" ${p.izinTakip?'checked':''}> Yıllık izin takibi yapılsın</label>
       <div class="fld"><label>Not</label><textarea id="e_not" placeholder="İç not">${esc(p.not)}</textarea></div>
+      ${yeni ? `<label class="chk"><input type="checkbox" id="e_duyuru" checked> Şirkete "aramıza katıldı" duyurusu gönderilsin (info@ adresinden)</label>` : ''}
       <button class="btn p block" onclick="personelKaydet('${p.id}')">Kaydet</button>
       ${!yeni ? `<div class="row note" style="margin-top:4px"><div><b>Kullanıcı adı:</b> ${esc(p.kullaniciAdi||'—')}<br><span class="small">${p.sonGiris?'Son giriş: '+esc(p.sonGiris):'Henüz giriş yapmadı'}${p.sifreDegisti?'':' · geçici şifre'}</span></div><span class="sp"></span>
         ${p.aktif?`<button class="btn sm" onclick="sifreSifirla('${p.id}')">Şifre sıfırla</button>`:''}</div>`:''}
       ${!yeni && p.aktif ? `<hr><div class="fld"><label>İşten çıkış tarihi</label><input type="date" id="e_cikis" value="${TODAY_ISO}"></div>
         ${b?`<div class="note" style="margin:10px 0">Bugün itibarıyla kullanılmamış izin: <b>${gunTxt(b.kalan)} gün</b>. İş sözleşmesi sona erdiğinde kullanılmayan izin ücreti ödenmelidir (md. 59).</div>`:''}
+        <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="e_duyuru2" checked> Şirkete ayrılış bilgilendirmesi gönderilsin (info@ adresinden)</label>
         <button class="btn bad block" onclick="pasifAl('${p.id}')">Pasife al (işten ayrıldı)</button>`:''}
       ${!yeni && !p.aktif ? `<hr><button class="btn block" onclick="aktifAl('${p.id}')">Tekrar aktif yap</button>`:''}
     </div>`);
@@ -937,11 +953,11 @@ function personelKaydet(pid){
     email:g('e_email').value.trim(), haftaTatili:htVar(g('e_ht').value)?+g('e_ht').value:null, cikis: g('e_cikis2') ? g('e_cikis2').value : eski.cikis,
     onayci:g('e_onayci').value, rol:g('e_rol').value, oncekiKullanim:+String(g('e_onceki').value).replace(',','.')||0,
     acilisKontrol:g('e_acilis').checked, izinTakip:g('e_takip').checked, not:g('e_not').value.trim()};
-  personelGonder(p);
+  personelGonder(p, g('e_duyuru') ? g('e_duyuru').checked : false);
 }
-function personelGonder(p){
+function personelGonder(p, duyuru = false){
   run(async () => {
-    const j = await call('personelKaydet', {personel:p});
+    const j = await call('personelKaydet', {personel:p, duyuru});
     closeModal(); toast(esc(j.mesaj),'ok'); render();
     if (j.yeniGiris) girisBilgisi(j.yeniGiris, p.ad);
   });
@@ -949,7 +965,8 @@ function personelGonder(p){
 function pasifAl(pid){
   const c = document.getElementById('e_cikis').value; if(!c){ alert('Çıkış tarihi gerekli.'); return; }
   const p = api.person(pid); if (!confirm(`${p.ad} ${fmt(c)} tarihiyle pasife alınsın mı? Uygulamaya girişi kapanır.`)) return;
-  personelGonder({...p, aktif:false, cikis:c});
+  const d = document.getElementById('e_duyuru2');
+  personelGonder({...p, aktif:false, cikis:c}, d ? d.checked : false);
 }
 function aktifAl(pid){ const p = api.person(pid); personelGonder({...p, aktif:true, cikis:''}); }
 function sifreSifirla(pid){
@@ -1111,6 +1128,7 @@ function viewPuantaj(){
       ${benimVar && d.rol !== 'admin' ? `<button class="btn sm" onclick="ptKendim()">${ic('cal',16)} Kendi puantajım</button>` : ''}
       <button class="btn sm" onclick="ptExcel()">${ic('dl',16)} Excel</button>
       <button class="btn sm" onclick="ptYazdir()">${ic('print',16)} İmza cetveli</button>
+      ${d.rol === 'admin' ? `<button class="btn sm" onclick="rpAc('${d.ay}')">${ic('mail',16)} Aylık rapor</button>` : ''}
       ${d.rol === 'admin' ? `<button class="btn sm ${kilit?'':'p'}" onclick="ptKilitle(${!kilit})">${kilit ? 'Kilidi aç' : '🔒 Ayı kapat'}</button>` : ''}
     </div>
     ${kilit ? `<div class="note" style="margin-bottom:12px">Bu ay ${esc(kilit.kilitleyen)} tarafından ${esc(kilit.zaman)} tarihinde kapatıldı. Değişiklik için yöneticinin kilidi açması gerekir.</div>` : ''}
@@ -1195,6 +1213,31 @@ function ptKaydet(pid, t, sifirla){
   if (!sifirla && !data.kod && !+data.mesai && !data.not.trim() && !PTX[pid+'_'+t]){ toast('Bir kod seçin ya da mesai/not girin.','warn'); return; }
   run(async () => { const j = await call('ptKaydet', data); ptUygula(j.pt); closeModal(); render(); toast(esc(j.mesaj),'ok'); });
 }
+/* Aylık rapor (yönetici): durum, test ve elle gönderim */
+function rpAc(ay){ run(async () => { const j = await call('rpDurum', {ay}); rpModal(j.rp); }); }
+function rpModal(r){
+  const sat = (a, b) => `<tr><td class="muted">${a}</td><td><b>${b}</b></td></tr>`;
+  modal('Aylık rapor · ' + ptAyAd(r.ay), `
+    <p class="sub" style="margin-top:-8px">Her ayın ${+r.raporGunu.slice(8)}'unda önceki ayın puantajı kilitlenir; prim de yüklenmişse ikisi birlikte gönderilir. Prim yoksa size "primi yükleyiniz" hatırlatması gelir, prim kaydedildiği anda rapor gider.</p>
+    <table class="tbl" style="margin-bottom:14px"><tbody>
+      ${sat('Rapor günü', fmt(r.raporGunu))}
+      ${sat('Puantaj', r.kilit ? '🔒 Kilitli' : 'Açık')}
+      ${sat('Prim', r.primHazir ? 'Yüklendi' : 'Yüklenmedi')}
+      ${sat('Durum', r.gonderildi ? 'Gönderildi · ' + esc(r.gonderildi) : r.hatirlatma ? 'Prim bekleniyor (son hatırlatma ' + fmt(r.hatirlatma) + ')' : 'Henüz gönderilmedi')}
+      ${sat('Gönderen', esc(r.gonderen))}
+      ${sat('Alıcılar', esc(r.alicilar).replace(/,\s*/g, '<br>'))}
+    </tbody></table>
+    <div class="row">
+      <button class="btn" style="flex:1" onclick="rpGonder('${r.ay}',true)" ${r.ben?'':'disabled'}>Bana test gönder</button>
+      <button class="btn p" style="flex:1" onclick="rpGonder('${r.ay}',false)">${r.gonderildi ? 'Yeniden gönder' : 'Şimdi gönder'}</button>
+    </div>
+    <p class="small muted" style="margin-bottom:0">${r.ben ? 'Test e-postası yalnızca ' + esc(r.ben) + ' adresine gider.' : 'Test için personel kartınıza e-posta adresi ekleyin.'} Alıcı ve gönderen adresleri tablodaki Ayarlar sayfasından değiştirilir.</p>`);
+}
+function rpGonder(ay, test){
+  if (!test && !confirm(`${ptAyAd(ay)} raporu alıcılara gönderilsin mi?`)) return;
+  run(async () => { const j = await call('rpGonder', {ay, test}); rpModal(j.rp); toast(esc(j.mesaj), 'ok'); });
+}
+
 function ptKilitle(k){
   if (k && !confirm(`${ptAyAd(PTD.ay)} kapatılsın mı? Kapatıldıktan sonra birim sorumluları bu ayı değiştiremez.`)) return;
   run(async () => { const j = await call('ptKilit', {ay:PTD.ay, kilitli:k}); ptUygula(j.pt); render(); toast(esc(j.mesaj),'ok'); });
@@ -1489,6 +1532,325 @@ function ptYazdir(){
     </div>`;
   }).join('');
   window.print();
+}
+
+/* ---------- PRİM ---------- */
+let PRY = null, PRY_YUK = false;                 // prim yetkisi: null = sorulmadı, false = yok
+let PRD = null, PR_AY = ptAyKay(TODAY_ISO.slice(0,7), -1), PR_HATA = '';
+let PRE = null;                                  // düzenleme: {satirlar, dosya, ayAyar, degisti}
+let PR_SEKME = 'magaza', PR_OZ_ACIK = {};
+const PR_MAG = {'9451':'OPTIMALL','9452':'TALAS','9453':'MONDİ','9454':'KUMSMALL'};
+const PR_TIP = {kademe:'Kademe (hedefe göre)', sabit:'Sabit oran', yonetici:'Mağaza yöneticisi', primsiz:'Primsiz', eticaret:'E-ticaret / site'};
+const tl = n => (Math.round((+n||0)*100)/100).toLocaleString('tr-TR', {minimumFractionDigits:2, maximumFractionDigits:2});
+const tl0 = n => Math.round(+n||0).toLocaleString('tr-TR');
+const yuzde = (n, d=1) => n == null ? '—' : '%' + (n*100).toLocaleString('tr-TR', {maximumFractionDigits:d});
+const binde = n => '‰' + (+n||0).toLocaleString('tr-TR', {maximumFractionDigits:2});
+
+function prYetkiAl(){
+  PRY_YUK = true;
+  call('prYetki', {}, true).then(j => { PRY = j.prRol ? j : false; }).catch(() => { PRY = false; }).finally(() => { PRY_YUK = false; render(); });
+}
+async function prYukle(ay){
+  PR_HATA = '';
+  try { const j = await call('prVeri', {ay}); prUygula(j.pr); }
+  catch(e){ PR_HATA = e.message; toast(esc(e.message), 'warn'); }
+  render();
+}
+function prUygula(d){
+  PRD = d; PR_AY = d.ay;
+  PRE = d.rol === 'admin' ? {satirlar: d.satirlar || null, dosya: d.kayit ? d.kayit.dosya : '', degisti: false,
+    ayAyar: JSON.parse(JSON.stringify(d.ayAyar || {hedefler: (d.oncekiAy && d.oncekiAy.hedefler) || {}, ozel: [], atamalar: {}, duzeltme: {}}))} : null;
+  if (PRE){ ['ozel','atamalar','duzeltme','hedefler'].forEach(k => { if (!PRE.ayAyar[k]) PRE.ayAyar[k] = k === 'ozel' ? [] : {}; }); }
+}
+/* Yöneticide sonuç tarayıcıda canlı hesaplanır; diğerlerinde sunucudan gelir */
+function prSonuc(){
+  if (PRD.rol !== 'admin') return PRD.sonuc;
+  if (!PRE || !PRE.satirlar) return null;
+  if (!PRE._sonuc || PRE._surum !== PRE.surum){
+    PRE._sonuc = PrimMotor.hesapla(PRE.satirlar.map(r => ({magaza:r[0], belge:r[1], tems:r[2], teslimat:r[3], grup:r[4], tutar:+r[5]})), PRD.genel, PRE.ayAyar);
+    PRE._surum = PRE.surum;
+  }
+  return PRE._sonuc;
+}
+function prDegisti(){ PRE.degisti = true; PRE.surum = (PRE.surum || 0) + 1; render(); }
+
+function viewPrim(){
+  if (!PRD || PRD.ay !== PR_AY){
+    if (PR_HATA) return `<h1>Prim</h1><div class="note b" style="margin:10px 0">${esc(PR_HATA)}</div><button class="btn" onclick="prYukle(PR_AY)">Tekrar dene</button>`;
+    if (!document.body.classList.contains('busy')) setTimeout(() => prYukle(PR_AY), 0);
+    return `<h1>Prim</h1><p class="sub">Yükleniyor…</p>`;
+  }
+  const d = PRD, admin = d.rol === 'admin', R = prSonuc();
+  const ayBar = `<div class="ptay"><button onclick="prAyGit(-1)" aria-label="Önceki ay">‹</button><b>${ptAyAd(d.ay)}</b><button onclick="prAyGit(1)" aria-label="Sonraki ay">›</button></div>`;
+  const durum = d.kayit ? `<span class="chip onaylandi" title="${esc(d.kayit.dosya)}">Kaydedildi · ${esc(d.kayit.kaydeden)} · ${esc(d.kayit.zaman)}</span>` : `<span class="chip n">Kaydedilmedi</span>`;
+  const alt = admin ? 'Ayın SAP satış dosyasını yükleyin; hedefleri ve özel primleri girip kaydedin. Kaydedilen prim ayın 10\'u raporuyla puantajla birlikte gönderilir.'
+    : d.rol === 'magaza' ? 'Mağazanızın prim hakediş tablosu.' : 'Tüm mağazaların prim hakediş tabloları.';
+  let h = `<div class="row"><div><h1>Prim</h1><p class="sub">${alt}</p></div></div>
+    <div class="ptbar">${ayBar}${durum}${PRE && PRE.degisti ? '<span class="chip flag">Kaydedilmemiş değişiklik</span>' : ''}<span class="sp"></span>
+      ${R && (d.kayit) ? `<button class="btn sm" onclick="prExcelAl()">${ic('dl',16)} Excel</button>` : ''}
+      ${admin ? `<button class="btn sm" onclick="prKisiAyar()">${ic('users',16)} Kişi ayarları</button>` : ''}
+      ${admin && PRE.satirlar ? `<button class="btn sm p" onclick="prKaydet()">${ic('ok',16)} Kaydet</button>` : ''}
+    </div>`;
+  if (admin) h += prAdminKartlar(R);
+  if (!R) return h + (admin ? '' : '<div class="card empty">Bu ay için prim henüz hesaplanmadı.</div>');
+  // Özet
+  if (d.rol !== 'magaza'){
+    h += `<div class="kpis">
+      <div class="kpi"><div class="l">Toplam ciro</div><div class="v num" style="font-size:22px">${tl0(R.ciro)}<small>TL</small></div><div class="h">mobilya + halı + ev tekstili</div></div>
+      <div class="kpi"><div class="l">Toplam prim</div><div class="v num" style="font-size:22px">${tl0(R.primToplam)}<small>TL</small></div><div class="h">${tl(R.primToplam)} TL</div></div>
+      <div class="kpi"><div class="l">Prim rasyosu</div><div class="v num" style="font-size:22px">${yuzde(R.rasyo, 2)}</div><div class="h">prim / ciro</div></div>
+      <div class="kpi"><div class="l">Prim alan</div><div class="v num" style="font-size:22px">${(R.kisiOzet||[]).filter(k=>k.prim>0).length}<small>kişi</small></div><div class="h">${R.satirSayisi ? R.satirSayisi.toLocaleString('tr-TR') + ' sipariş kalemi' : ''}</div></div>
+    </div>
+    <div class="seg" style="margin-bottom:12px">${[['magaza','Mağaza tabloları'],['kisi','Kişi özeti'],['devir','Atamalar']].map(([k,t]) => `<button class="${PR_SEKME===k?'on':''}" onclick="PR_SEKME='${k}';render()">${t}</button>`).join('')}</div>`;
+  }
+  const sekme = d.rol === 'magaza' ? 'magaza' : PR_SEKME;
+  if (sekme === 'kisi') h += prKisiOzet(R);
+  else if (sekme === 'devir') h += prDevirler(R);
+  else h += R.tablolar.map(t => prMagazaKart(t, admin)).join('');
+  return h;
+}
+function prAyGit(n){
+  if (PRE && PRE.degisti && !confirm('Kaydedilmemiş değişiklikler kaybolacak. Devam edilsin mi?')) return;
+  PR_AY = ptAyKay(PR_AY, n); prYukle(PR_AY);
+}
+
+/* ---------- Yönetici: dosya, hedefler, özel primler, uyarılar ---------- */
+function prAdminKartlar(R){
+  const a = PRE.ayAyar, satir = PRE.satirlar;
+  const top = satir ? satir.reduce((s, r) => s + (+r[5]||0), 0) : 0;
+  let h = `<div class="grid g2" style="margin-bottom:14px">
+    <div class="card" style="margin:0"><h2>1 · SAP satış dosyası</h2>
+      ${satir ? `<p class="small" style="margin:0 0 10px"><b>${esc(PRE.dosya || 'Kayıtlı dosya')}</b><br>${satir.length.toLocaleString('tr-TR')} kalem grubu · ${tl(top)} TL</p>` : `<p class="small muted" style="margin:0 0 10px">ZSD11075 raporunun ${ptAyAd(PRD.ay)} ham Excel çıktısını seçin.</p>`}
+      <label class="btn ${satir?'':'p'} sm" style="cursor:pointer">${ic('dl',16)} ${satir ? 'Dosyayı değiştir' : 'Dosya seç'}<input type="file" accept=".xlsx" style="display:none" onchange="prDosya(this)"></label>
+    </div>
+    <div class="card" style="margin:0"><h2>2 · Mağaza hedefleri</h2>
+      <table class="tbl"><thead><tr><th>Mağaza</th><th class="r">Hedef (TL)</th><th class="r">Satışçı</th><th class="r">Kişi başı</th></tr></thead><tbody>
+      ${PrimMotor.MAGAZA_SIRA.map(m => { const x = a.hedefler[m] || {};
+        return `<tr><td><b>${PR_MAG[m]}</b>${m==='9454'?'<div class="small muted">Boşsa yönetici ‰2 sabit</div>':''}</td>
+          <td class="r"><input class="search" style="width:130px;text-align:right;height:34px" inputmode="decimal" value="${x.hedef?tl0(x.hedef):''}" onchange="prHedef('${m}','hedef',this.value)"></td>
+          <td class="r"><input class="search" style="width:64px;text-align:right;height:34px" inputmode="decimal" value="${x.satisci||''}" onchange="prHedef('${m}','satisci',this.value)"></td>
+          <td class="r num small">${x.hedef && x.satisci ? tl0(x.hedef/x.satisci) : '—'}</td></tr>`; }).join('')}
+      </tbody></table></div>
+  </div>`;
+  // Özel primler
+  const oz = a.ozel || [];
+  const kisiSecenek = prKisiListesi(R);
+  h += `<div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">3 · Özel / dinamik primler</h2><span class="sp"></span>
+      <button class="btn sm" onclick="prOzelYapistir()">Excel'den yapıştır</button><button class="btn sm" onclick="prOzelEkle()">${ic('plus',16)} Satır ekle</button></div>
+    <p class="small muted" style="margin:0 0 10px">Primin 2/3'ü satış danışmanına (kendi prim mağazasındaki satırına), 1/3'ü satışın yapıldığı mağazanın yöneticisine yazılır. "Dahil" işaretini kaldırdığınız satır prim almaz.</p>
+    ${oz.length ? ['9451','9452','9453','9454'].filter(m => oz.some(o => o.magaza === m)).map(m => {
+      const idx = oz.map((o,i) => o.magaza === m ? i : -1).filter(i => i >= 0);
+      const top = idx.reduce((s,i) => s + (oz[i].dahil===false ? 0 : (+oz[i].tutar||0)*(+oz[i].oran||0)/100), 0);
+      return `<details class="proz" ${PR_OZ_ACIK[m]?'open':''} ontoggle="PR_OZ_ACIK['${m}']=this.open"><summary><b>${PR_MAG[m]}</b> · ${idx.length} satış · ${tl(top)} TL prim</summary>
+      <div style="overflow-x:auto"><table class="tbl" style="min-width:820px;margin-top:6px"><thead><tr><th style="width:110px">Mağaza</th><th>Müşteri</th><th style="width:130px">Tarih</th><th>Ürün</th><th class="r" style="width:100px">Tutar</th><th class="r" style="width:56px">%</th><th style="width:180px">Satış temsilcisi</th><th class="r" style="width:80px">Prim</th><th style="width:44px">Dahil</th><th style="width:36px"></th></tr></thead><tbody>
+      ${idx.map(i => { const o = oz[i]; return `<tr>
+        <td><select class="pin" onchange="prOzel(${i},'magaza',this.value)">${['9451','9452','9453','9454'].map(x=>`<option value="${x}" ${o.magaza===x?'selected':''}>${PR_MAG[x]}</option>`).join('')}</select></td>
+        <td><input class="pin" value="${esc(o.musteri||'')}" onchange="prOzel(${i},'musteri',this.value)"></td>
+        <td><input class="pin" type="date" value="${esc(String(o.tarih||'').slice(0,10))}" onchange="prOzel(${i},'tarih',this.value)"></td>
+        <td><input class="pin" value="${esc(o.urun||'')}" onchange="prOzel(${i},'urun',this.value)"></td>
+        <td><input class="pin" style="text-align:right" inputmode="decimal" value="${o.tutar?tl0(o.tutar):''}" onchange="prOzel(${i},'tutar',this.value)"></td>
+        <td><input class="pin" style="text-align:right" inputmode="decimal" value="${o.oran??''}" onchange="prOzel(${i},'oran',this.value)"></td>
+        <td><select class="pin" onchange="prOzel(${i},'kisi',this.value)"><option value="">Seçin…</option>${kisiSecenek.map(k=>`<option ${PrimMotor.anahtar(k)===PrimMotor.anahtar(o.kisi||'')?'selected':''}>${esc(k)}</option>`).join('')}</select></td>
+        <td class="r num">${o.dahil===false ? '<span class="muted">0</span>' : tl((+o.tutar||0)*(+o.oran||0)/100)}</td>
+        <td style="text-align:center"><input type="checkbox" ${o.dahil===false?'':'checked'} onchange="prOzel(${i},'dahil',this.checked)" style="width:18px;height:18px;accent-color:var(--navy)"></td>
+        <td><button class="btn ghost sm" style="padding:0 6px" onclick="prOzelSil(${i})" aria-label="Sil">${ic('x',16)}</button></td></tr>`; }).join('')}
+      </tbody></table></div></details>`; }).join('') + `<p class="small" style="margin:10px 0 0">${oz.length} satır · toplam özel prim <b>${tl(oz.filter(o=>o.dahil!==false).reduce((s,o)=>s+(+o.tutar||0)*(+o.oran||0)/100,0))} TL</b></p>` : '<div class="empty" style="padding:12px">Bu ay özel prim girilmedi.</div>'}
+  </div>`;
+  // Uyarılar
+  if (R && R.uyarilar.length){
+    const acik = R.acik || [];
+    const diger = R.uyarilar.filter(u => u.tur !== 'teslimat');
+    h += `<div class="card" style="border-left:4px solid #e9b949"><h2>Kontrol edilmesi gerekenler (${R.uyarilar.length})</h2>
+      ${diger.map(u => `<div class="note w" style="margin-bottom:8px">${esc(u.mesaj)} ${u.tur==='ayar'?`<a href="javascript:prKisiAyar()">Kişi ayarları</a>`:''}</div>`).join('')}
+      ${acik.length ? `<p class="small muted" style="margin:8px 0">Yönetici ya da e-ticaret adına girilmiş, Teslimat Metni'nde personel adı bulunamayan siparişler. Prim yazılacak kişiyi seçin ya da olduğu gibi bırakın (primsiz).</p>
+      <table class="tbl"><tbody>${acik.map(x => `<tr><td><b>${esc(x.tems)}</b> · ${esc(PR_MAG[x.magaza]||x.magaza)} · ${esc(x.belge)}<div class="small muted">"${esc(x.teslimat)}"</div></td><td class="r num">${tl(x.tutar)}</td>
+        <td><select class="htsel" onchange="prAta('${esc(x.belge)}',this.value)"><option value="">Primsiz bırak</option>${kisiSecenek.map(k=>`<option>${esc(k)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>` : ''}
+    </div>`;
+  }
+  const atanan = Object.keys(PRE.ayAyar.atamalar || {});
+  if (atanan.length) h += `<div class="note" style="margin-bottom:14px">Elle atanan ${atanan.length} sipariş: ${atanan.map(b => `${esc(b)} → ${esc(PRE.ayAyar.atamalar[b] || 'primsiz')} <a href="javascript:prAtaKaldir('${esc(b)}')">geri al</a>`).join(' · ')}</div>`;
+  return h;
+}
+function prKisiListesi(R){
+  const s = new Set();
+  Object.keys((PRD.genel||{}).kisiler||{}).forEach(k => { const t = PRD.genel.kisiler[k].tip; if (t==='kademe'||t==='sabit') s.add(k); });
+  if (R) R.kisiOzet.forEach(k => { if (k.tip==='kademe'||k.tip==='sabit') s.add(k.ad); });
+  return [...s].sort((a,b) => a.localeCompare(b,'tr'));
+}
+const prSayi = v => { const s = String(v||'').trim().replace(/\s|TL/gi,''); if (!s) return 0; const n = /,\d{1,2}$/.test(s) ? Number(s.replace(/\./g,'').replace(',','.')) : Number(s.replace(/[.,](?=\d{3}(\D|$))/g,'').replace(',','.')); return isNaN(n) ? 0 : n; };
+function prHedef(m, k, v){ const h = PRE.ayAyar.hedefler[m] = PRE.ayAyar.hedefler[m] || {}; const n = prSayi(v); if (n) h[k] = n; else delete h[k]; if (!h.hedef && !h.satisci) delete PRE.ayAyar.hedefler[m]; prDegisti(); }
+function prOzel(i, k, v){ const o = PRE.ayAyar.ozel[i]; if (k==='tutar') v = prSayi(v); if (k==='oran') v = prSayi(v); o[k] = v; prDegisti(); }
+function prOzelEkle(){ const son = PRE.ayAyar.ozel[PRE.ayAyar.ozel.length-1] || {}; PR_OZ_ACIK[son.magaza || '9451'] = true; PRE.ayAyar.ozel.push({magaza: son.magaza || '9451', musteri:'', tarih:'', urun:'', tutar:0, oran:2, kisi:'', dahil:true}); prDegisti(); }
+function prOzelSil(i){ PRE.ayAyar.ozel.splice(i,1); prDegisti(); }
+function prAta(belge, kisi){ PRE.ayAyar.atamalar[belge] = kisi; prDegisti(); }
+function prAtaKaldir(belge){ delete PRE.ayAyar.atamalar[belge]; prDegisti(); }
+
+/* Excel'den yapıştır: SAYI · MÜŞTERİ · TARİH · ÜRÜN · TUTAR · PRİM % · SATIŞ TEMSİLCİSİ · (PRİM TUTARI) */
+function prOzelYapistir(){
+  modal('Özel primleri Excel\'den yapıştır', `
+    <p class="sub" style="margin-top:-8px">Prim tablonuzdaki özel prim satırlarını (başlıksız) kopyalayıp yapıştırın. Sütun sırası: <b>Sayı · Müşteri · Satış tarihi · Ürün · Satış tutarı · Prim yüzdesi · Satış temsilcisi · Prim tutarı</b>. Prim tutarı 0 olan satır "dahil değil" olarak alınır.</p>
+    <div class="fld" style="margin-bottom:10px"><label>Mağaza</label><select id="py_m">${['9451','9452','9453','9454'].map(m=>`<option value="${m}">${PR_MAG[m]}</option>`).join('')}</select></div>
+    <div class="fld" style="margin-bottom:12px"><textarea id="py_t" style="min-height:180px;font-family:ui-monospace,monospace;font-size:12px" placeholder="1	ÜNAL MAYDA	01.11.2026	MARSILYA YEMEK ODASI	50000	2%	SERDAR ÇADIR	1000"></textarea></div>
+    <button class="btn p block" onclick="prOzelYapistirKaydet()">Ekle</button>`);
+}
+function prOzelYapistirKaydet(){
+  const m = document.getElementById('py_m').value, t = document.getElementById('py_t').value;
+  const tarih = s => { s = String(s||'').trim(); let x = /^(\d{1,2})[./](\d{1,2})[./](\d{4})/.exec(s); if (x) return `${x[3]}-${pad(+x[2])}-${pad(+x[1])}`; x = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return x ? x[0] : ''; };
+  let n = 0;
+  t.split(/\r?\n/).forEach(l => {
+    const c = l.split('\t').map(x => x.trim()); if (c.length < 7) return;
+    const tutar = prSayi(c[4]); if (!tutar) return;
+    let oran = prSayi(String(c[5]).replace('%','')); if (oran > 0 && oran < 1 && !/%/.test(c[5])) oran = oran*100;
+    const primTut = c[7] !== undefined && c[7] !== '' ? prSayi(c[7]) : null;
+    PRE.ayAyar.ozel.push({magaza:m, musteri:c[1], tarih:tarih(c[2]), urun:c[3], tutar, oran: Math.round(oran*100)/100, kisi:c[6], dahil: primTut === 0 ? false : true}); n++;
+  });
+  closeModal(); if (n) { prDegisti(); toast(n + ' özel prim satırı eklendi.', 'ok'); } else toast('Uygun satır bulunamadı. Sütun sırasını kontrol edin.', 'warn');
+}
+
+/* SAP dosyasını oku */
+async function prDosya(inp){
+  const f = inp.files && inp.files[0]; if (!f) return;
+  busy(true);
+  try {
+    const X = await ptExcelJs(), wb = new X.Workbook();
+    await wb.xlsx.load(await f.arrayBuffer());
+    const ws = wb.worksheets[0]; if (!ws) throw new Error('Dosyada sayfa yok.');
+    const val = v => v && typeof v === 'object' && !(v instanceof Date) ? (v.result !== undefined ? v.result : v.richText ? v.richText.map(r=>r.text).join('') : v.text !== undefined ? v.text : '') : v;
+    const bas = []; ws.getRow(1).eachCell({includeEmpty:true}, (c, i) => bas[i] = String(val(c.value) ?? '').trim());
+    if (bas.indexOf('Satış Tems. Tanım') < 0 || bas.indexOf('Sipariş Tut.') < 0) throw new Error('Bu bir SAP satış dosyası gibi görünmüyor ("Satış Tems. Tanım" ve "Sipariş Tut." sütunları yok).');
+    const ham = [];
+    ws.eachRow((row, rn) => { if (rn === 1) return; const o = {}; row.eachCell({includeEmpty:true}, (c, i) => { if (bas[i]) o[bas[i]] = val(c.value); }); ham.push(o); });
+    const aylar = {};
+    ham.forEach(o => { if (!o['Mağaza Kodu']) return; const ya = String(o['Yıl-Ay']||'').trim() || (o['Yaratma trh.'] instanceof Date ? o['Yaratma trh.'].toISOString().slice(0,7) : String(o['Yaratma trh.']||'').slice(0,7)); aylar[ya] = (aylar[ya]||0)+1; });
+    const satir = PrimMotor.satirlariAl(ham, PRD.ay);
+    if (!satir.length){ const v = Object.keys(aylar).filter(Boolean); throw new Error(`Dosyada ${ptAyAd(PRD.ay)} satırı yok.` + (v.length ? ' Dosyadaki ay: ' + v.map(a => /^\d{4}-\d{2}$/.test(a) ? ptAyAd(a) : a).join(', ') + '.' : '')); }
+    const g = {}; satir.forEach(r => { const k = [r.magaza, r.belge, r.tems, r.teslimat, r.grup].join('\u0001'); g[k] = (g[k]||0) + r.tutar; });
+    PRE.satirlar = Object.keys(g).map(k => { const a = k.split('\u0001'); return [a[0], a[1], a[2], a[3], a[4], Math.round(g[k]*100)/100]; });
+    PRE.dosya = f.name;
+    const disari = Object.keys(aylar).filter(a => a && a !== PRD.ay);
+    prDegisti();
+    toast(`${satir.length.toLocaleString('tr-TR')} sipariş kalemi okundu.` + (disari.length ? ` Başka aya ait ${disari.reduce((s,a)=>s+aylar[a],0)} kalem hesaba katılmadı.` : ''), 'ok');
+  } catch(e){ toast(esc(e.message), 'warn'); }
+  finally { busy(false); inp.value = ''; }
+}
+
+function prKaydet(){
+  const R = prSonuc();
+  const acik = R ? (R.acik||[]).filter(x => !Object.prototype.hasOwnProperty.call(PRE.ayAyar.atamalar, x.belge)).length : 0;
+  if (acik && !confirm(`${acik} siparişin Teslimat Metni bir personele eşleşmedi; bunlar primsiz kalacak. Yine de kaydedilsin mi?`)) return;
+  run(async () => {
+    const j = await call('prKaydet', {ay: PRD.ay, satirlar: PRE.satirlar, dosya: PRE.dosya, ayAyar: PRE.ayAyar});
+    prUygula(j.pr); render(); toast(esc(j.mesaj), 'ok');
+  });
+}
+async function prExcelAl(){
+  if (PRE && PRE.degisti){ toast('Önce değişiklikleri kaydedin; Excel kayıtlı hesaptan oluşturulur.', 'warn'); return; }
+  run(async () => {
+    const j = await call('prExcel', {ay: PRD.ay});
+    const b = Uint8Array.from(atob(j.dosya.veri), c => c.charCodeAt(0));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download = j.dosya.ad; document.body.appendChild(a); a.click(); a.remove();
+  });
+}
+
+/* ---------- Kişi ayarları (sabit ‰9 seçimi dahil) ---------- */
+function prKisiAyar(){
+  const R = prSonuc(), G = JSON.parse(JSON.stringify(PRD.genel || {kisiler:{}}));
+  const anah = PrimMotor.anahtar, liste = {};
+  Object.keys(G.kisiler).forEach(k => liste[anah(k)] = Object.assign({ad:k}, G.kisiler[k]));
+  if (R) R.kisiOzet.forEach(k => { if (!liste[k.kisi]) liste[k.kisi] = {ad:k.ad, tip:'', magaza:k.magaza, yeni:true}; });
+  (R ? R.kisiler : []).forEach(k => { if (!liste[k.kisi]) liste[k.kisi] = {ad:k.ad, tip:'', magaza:'9451', yeni:true}; });
+  const sirali = Object.keys(liste).sort((a,b) => (liste[a].tip==='' ? -1 : 0) - (liste[b].tip==='' ? -1 : 0) || liste[a].ad.localeCompare(liste[b].ad,'tr'));
+  window.__PRK = sirali.map(k => liste[k]);
+  modal('Prim kişi ayarları', `
+    <p class="sub" style="margin-top:-8px">Kimin hangi kuralla primlendiğini buradan seçersiniz. <b>Sabit oran</b> (varsayılan ‰9) hedef ve kademeden bağımsızdır: yarı zamanlı ya da özel görevli personel için kullanın. Ayar tüm aylar için geçerlidir; kayıtlı bir aya yansıması için o ayı yeniden kaydedin.</p>
+    <div style="overflow-x:auto"><table class="tbl" style="min-width:560px"><thead><tr><th>SAP'deki ad</th><th>Prim tipi</th><th>Prim mağazası</th><th class="r">Oran ‰</th></tr></thead><tbody>
+    ${window.__PRK.map((x, i) => `<tr>
+      <td><b>${esc(x.ad)}</b>${x.yeni ? ' <span class="chip flag">yeni</span>' : ''}</td>
+      <td><select class="htsel" onchange="__PRK[${i}].tip=this.value;document.getElementById('po_${i}').disabled=this.value!=='sabit'">${x.tip===''?'<option value="" selected>Seçin…</option>':''}${Object.entries(PR_TIP).map(([t,a]) => `<option value="${t}" ${x.tip===t?'selected':''}>${a}</option>`).join('')}</select></td>
+      <td><select class="htsel" onchange="__PRK[${i}].magaza=this.value">${['9451','9452','9453','9454'].map(m=>`<option value="${m}" ${x.magaza===m?'selected':''}>${PR_MAG[m]}</option>`).join('')}</select></td>
+      <td class="r"><input id="po_${i}" class="search" style="width:60px;text-align:right;height:32px;min-width:0" inputmode="decimal" value="${x.oran ?? 9}" ${x.tip==='sabit'?'':'disabled'} onchange="__PRK[${i}].oran=+String(this.value).replace(',','.')"></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="small muted">Mağaza yöneticisi: o mağazanın hedefi tutarsa mağaza mobilya cirosunun ‰2'si (%15 üstü ‰2,5, %30 üstü ‰3); hedefi girilmemiş mağazada (Kumsmall) sabit ‰2. Kademe: kişinin tüm mağazalardaki mobilya satışı, prim mağazasının kişi başı hedefiyle kıyaslanır.</p>
+    <button class="btn p block" onclick="prKisiKaydet()">Ayarları kaydet</button>`);
+}
+function prKisiKaydet(){
+  const L = window.__PRK, kisiler = {};
+  L.forEach(x => { if (!x.tip) return; kisiler[x.ad] = {tip:x.tip, magaza:x.magaza}; if (x.tip === 'sabit') kisiler[x.ad].oran = x.oran ?? 9; });
+  const G = Object.assign({}, PRD.genel || {}, {kisiler});
+  run(async () => {
+    const j = await call('prAyar', {ay: PRD.ay, genel: G});
+    const korunan = PRE; prUygula(j.pr);
+    if (korunan && korunan.satirlar){ PRE.satirlar = korunan.satirlar; PRE.dosya = korunan.dosya; PRE.ayAyar = korunan.ayAyar; PRE.degisti = true; PRE.surum = (korunan.surum||0)+1; }
+    closeModal(); render(); toast(esc(j.mesaj), 'ok');
+  });
+}
+
+/* Kişi bazında düzeltme (oran elle / ek tutar) */
+function prDuzelt(kisi, ad){
+  const x = PRE.ayAyar.duzeltme[kisi] || {};
+  modal('Düzeltme · ' + esc(ad), `
+    <p class="sub" style="margin-top:-8px">Bu ay için kişiye özel düzeltme. Örneğin iskontosu %3 ve altında olan satışlar için bir üst barem ya da elle eklenecek/düşülecek tutar.</p>
+    <div class="f2" style="margin-bottom:12px">
+      <div class="fld"><label>Oran (‰) — boş: hesaplanan</label><input id="dz_o" inputmode="decimal" value="${x.oran ?? ''}"></div>
+      <div class="fld"><label>Ek tutar (TL, düşmek için eksi)</label><input id="dz_e" inputmode="decimal" value="${x.ekle ?? ''}"></div>
+    </div>
+    <div class="fld" style="margin-bottom:14px"><label>Not</label><input id="dz_n" value="${esc(x.not||'')}" placeholder="ör. 2 siparişte iskonto %3 altı, bir üst barem"></div>
+    <div class="row"><button class="btn p" style="flex:1" onclick="prDuzeltKaydet('${esc(kisi)}')">Uygula</button>${PRE.ayAyar.duzeltme[kisi] ? `<button class="btn" onclick="delete PRE.ayAyar.duzeltme['${esc(kisi)}'];closeModal();prDegisti()">Kaldır</button>` : ''}</div>`);
+}
+function prDuzeltKaydet(kisi){
+  const o = document.getElementById('dz_o').value.trim(), e = document.getElementById('dz_e').value.trim(), n = document.getElementById('dz_n').value.trim();
+  const x = {}; if (o !== '') x.oran = +o.replace(',','.'); if (e !== '') x.ekle = prSayi(e) * (/^-/.test(e) ? -1 : 1); if (n) x.not = n;
+  if (Object.keys(x).length) PRE.ayAyar.duzeltme[kisi] = x; else delete PRE.ayAyar.duzeltme[kisi];
+  closeModal(); prDegisti();
+}
+
+/* ---------- Sonuç tabloları ---------- */
+function prMagazaKart(t, admin){
+  const satir = r => `<tr ${admin?`style="cursor:pointer" onclick="prDuzelt('${esc(r.kisi)}','${esc(r.ad)}')"`:''}>
+      <td><b>${esc(r.ad)}</b>${r.motivasyon?' <span class="chip n" title="Kademe tutmadı, mağaza hedefi tuttu">motivasyon</span>':''}${r.elleOran||r.ekle?' <span class="chip flag">düzeltme</span>':''}
+        ${r.devirGelen||r.devirGiden?`<div class="small muted">${r.devirGelen?'+'+tl0(r.devirGelen)+' devir alındı ':''}${r.devirGiden?'−'+tl0(r.devirGiden)+' başkasına yazıldı':''}</div>`:''}${r.not?`<div class="small muted">${esc(r.not)}</div>`:''}</td>
+      <td class="r num">${tl(r.tutar)}</td><td class="r num">${r.gerceklesme!=null&&r.tip==='kademe'?yuzde(r.gerceklesme,0):'—'}</td>
+      <td class="r num">${binde(r.oran)}</td><td class="r num">${tl(r.satisPrim)}</td><td class="r num">${r.ozelPay?tl(r.ozelPay):'—'}${r.ekle?`<div class="small">${r.ekle>0?'+':''}${tl(r.ekle)}</div>`:''}</td><td class="r num"><b>${tl(r.prim)}</b></td></tr>`;
+  const alt = (baslik, rows, top) => rows.length ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:650">${baslik} · ${tl(top)} TL</summary>
+      <table class="tbl" style="margin-top:6px"><tbody>${rows.map(r=>`<tr><td>${esc(r.ad)}</td><td class="r num">${tl(r.tutar)}</td><td class="r num">${binde(r.oran)}</td><td class="r num">${tl(r.prim)}</td></tr>`).join('')}</tbody></table></details>` : '';
+  const gerc = t.gerceklesme;
+  return `<div class="card">
+    <div class="row" style="margin-bottom:10px"><h2 style="margin:0">${esc(t.ad)}</h2><span class="sp"></span>
+      <span class="small muted">${t.hedef ? `Hedef ${tl0(t.hedef)} TL · ${t.satisci} satışçı · kişi başı ${tl0(t.kisiBasi)} TL` : 'Hedef yok'}</span></div>
+    <div class="ap" style="padding:0;border:0"><div class="facts prf" style="margin-top:0">
+      <div><b class="num">${tl0(t.mobilya)}</b><span>Mobilya cirosu</span></div>
+      <div><b class="num" style="color:${gerc==null?'inherit':gerc>=1?'var(--ok)':'var(--warn)'}">${gerc==null?'—':yuzde(gerc)}</b><span>Hedef gerçekleşme</span></div>
+      <div><b class="num">${tl0(t.primToplam)}</b><span>Toplam prim (TL)</span></div>
+      <div><b class="num">${yuzde(t.rasyo,2)}</b><span>Prim rasyosu</span></div></div></div>
+    <div class="prl">${t.satirlar.map(r => `<div class="it" ${admin?`onclick="prDuzelt('${esc(r.kisi)}','${esc(r.ad)}')"`:''}><div class="sp"><b>${esc(r.ad)}</b>${r.motivasyon?' <span class="chip n">motivasyon</span>':''}${r.elleOran||r.ekle?' <span class="chip flag">düzeltme</span>':''}
+        <div class="small muted">${tl0(r.tutar)} TL satış${r.gerceklesme!=null&&r.tip==='kademe'?' · '+yuzde(r.gerceklesme,0):''} · ${binde(r.oran)}${r.ozelPay?' · özel '+tl0(r.ozelPay):''}</div>
+        ${r.devirGelen||r.devirGiden?`<div class="small muted">${r.devirGelen?'+'+tl0(r.devirGelen)+' devir alındı ':''}${r.devirGiden?'−'+tl0(r.devirGiden)+' başkasına yazıldı':''}</div>`:''}</div><b class="num">${tl(r.prim)}</b></div>`).join('')}
+      ${t.yonetici.map(y => `<div class="it" style="background:var(--warn-bg);border-radius:10px;padding:10px"><div class="sp"><b>${esc(y.ad)}</b><div class="small muted">Ciro ${tl0(y.ciro)} × ${binde(y.oran)}${y.oran?'':' (hedef tutmadı)'}${y.ozelPay?' + özel 1/3: '+tl0(y.ozelPay):''}</div></div><b class="num">${tl(y.prim)}</b></div>`).join('')}
+      <div class="it"><div class="sp"><b>Toplam</b></div><b class="num">${tl(t.satirlar.reduce((s,r)=>s+r.prim,0)+t.yonetici.reduce((s,r)=>s+r.prim,0))}</b></div></div>
+    <div class="prt" style="overflow-x:auto"><table class="tbl" style="min-width:640px"><thead><tr><th>Personel</th><th class="r">Mobilya satışı</th><th class="r">Gerçekleşme</th><th class="r">Oran</th><th class="r">Satış primi</th><th class="r">Özel prim</th><th class="r">Toplam</th></tr></thead>
+    <tbody>${t.satirlar.map(satir).join('')}
+      ${t.yonetici.map(y => `<tr style="background:var(--warn-bg)"><td><b>${esc(y.ad)}</b><div class="small muted">Mağaza cirosu ${tl0(y.ciro)} TL × ${binde(y.oran)}${y.oran?'':' (mağaza hedefi tutmadı)'}${y.ozelPay?' + özel primlerin 1/3\'ü':''}</div></td><td class="r num">—</td><td class="r num">${gerc==null?'—':yuzde(gerc,0)}</td><td class="r num">${binde(y.oran)}</td><td class="r num">${tl(y.yoneticiPrim)}</td><td class="r num">${y.ozelPay?tl(y.ozelPay):'—'}</td><td class="r num"><b>${tl(y.prim)}</b></td></tr>`).join('')}
+      <tr style="background:var(--navy-l)"><td><b>Toplam</b></td><td class="r num"><b>${tl(t.mobilya)}</b></td><td></td><td></td><td></td><td></td><td class="r num"><b>${tl(t.satirlar.reduce((s,r)=>s+r.prim,0)+t.yonetici.reduce((s,r)=>s+r.prim,0))}</b></td></tr>
+    </tbody></table></div>
+    ${alt('Halı satışları', t.haliSatir, t.hali)}${alt('Ev tekstili satışları', t.evSatir, t.ev)}
+    ${t.ozel.length ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:650">Özel / dinamik primler · ${t.ozel.length} satış · ${tl(t.ozelToplam)} TL prim</summary>
+      <div style="overflow-x:auto"><table class="tbl" style="margin-top:6px;min-width:560px"><tbody>${t.ozel.map(o=>`<tr style="${o.dahil===false?'color:var(--muted);text-decoration:line-through':''}"><td>${esc(o.musteri||'')}<div class="small muted">${esc(o.urun||'')}</div></td><td class="small">${o.tarih?fmt(String(o.tarih).slice(0,10)):''}</td><td>${esc(o.kisi||'')}</td><td class="r num">${tl(o.tutar)}</td><td class="r num">%${o.oran}</td><td class="r num">${tl(o.prim)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
+    ${admin ? '<p class="small muted" style="margin:10px 0 0">Bir satıra dokunarak o kişiye bu ay için oran ya da tutar düzeltmesi yapabilirsiniz.</p>' : ''}
+  </div>`;
+}
+function prKisiOzet(R){
+  return `<div class="card"><div style="overflow-x:auto"><table class="tbl" style="min-width:620px"><thead><tr><th>Personel</th><th>Prim mağazası</th><th>Tip</th><th class="r">Toplam mobilya</th><th class="r">Gerçekleşme</th><th class="r">Oran</th><th class="r">Toplam prim</th></tr></thead><tbody>
+    ${R.kisiOzet.map(k => `<tr><td><b>${esc(k.ad)}</b>${k.motivasyon?' <span class="chip n">motivasyon</span>':''}</td><td>${PR_MAG[k.magaza]||k.magaza}</td><td class="small">${PR_TIP[k.tip]||k.tip}</td><td class="r num">${tl(k.toplamMobilya)}</td><td class="r num">${k.tip==='kademe'&&k.gerceklesme!=null?yuzde(k.gerceklesme,0):'—'}</td><td class="r num">${k.tip==='yonetici'?'—':binde(k.oran)}</td><td class="r num"><b>${tl(k.prim)}</b></td></tr>`).join('')}
+    <tr style="background:var(--navy-l)"><td colspan="6"><b>Toplam</b></td><td class="r num"><b>${tl(R.kisiOzet.reduce((s,k)=>s+k.prim,0))}</b></td></tr>
+  </tbody></table></div></div>`;
+}
+function prDevirler(R){
+  if (!R.devir.length) return '<div class="card empty">Bu ay başka bir personele yazılan sipariş yok.</div>';
+  return `<div class="card"><p class="small muted" style="margin-top:0">Yönetici ya da e-ticaret adına girilip Teslimat Metni'ndeki ada göre (veya elle) bir satış danışmanına yazılan siparişler.</p>
+    <div style="overflow-x:auto"><table class="tbl" style="min-width:600px"><thead><tr><th>Mağaza</th><th>Sipariş</th><th>SAP'de</th><th>Prim yazılan</th><th class="r">Tutar</th><th>Neden</th></tr></thead><tbody>
+    ${R.devir.map(d => `<tr><td>${PR_MAG[d.magaza]||d.magaza}</td><td class="num">${esc(d.belge)}</td><td>${esc(d.kimdenAd)}</td><td><b>${esc(d.kimeAd)}</b></td><td class="r num">${tl(d.tutar)}${d.kategori!=='mobilya'?`<div class="small muted">${d.kategori==='hali'?'halı':'ev tekstili'}</div>`:''}</td><td class="small">${esc(d.neden==='elle'?'Elle atandı':d.neden)}</td></tr>`).join('')}
+  </tbody></table></div></div>`;
 }
 
 /* ---------- Başlangıç ---------- */
