@@ -406,7 +406,7 @@ const lsGet = k => { try{ return localStorage.getItem(k); }catch(e){ return null
 const lsSet = (k,v) => { try{ v===null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} };
 const apiHazir = () => /^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL);
 function busy(on){ document.body.classList.toggle('busy', !!on); }
-function uygula(j){ S.people = j.people; S.requests = j.requests; TATILLER = j.tatiller || {}; S.user = j.me; SON_YUKLEME = Date.now(); }
+function uygula(j){ S.people = j.people; S.requests = j.requests; S.panel = !!j.panel; TATILLER = j.tatiller || {}; S.user = j.me; SON_YUKLEME = Date.now(); }
 async function call(islem, data = {}, sessiz = false){
   if (!apiHazir()) throw new Error('Uygulama henüz sunucuya bağlanmamış (API_URL tanımlı değil).');
   if (!sessiz) busy(true);
@@ -492,6 +492,7 @@ function navFor(u){
   if (isApprover(u)) n.push(['onay','Onaylar','inbox']);
   if (u.rol === 'yonetici') n.push(['ekip','Ekibim','users']);
   if (u.rol === 'admin'){ n.push(['panel','Panel','chart']); n.push(['personel','Personel','users']); }
+  else if (S.panel) n.push(['panel','Panel','chart']);
   if (PTY && (PTY.ptRol !== 'personel' || PTY.ptKendi)) n.push(['puantaj', PTY.ptRol === 'personel' ? 'Puantajım' : 'Puantaj', 'grid']);
   if (PRY) n.push(['prim','Prim','coin']);
   return n;
@@ -804,6 +805,7 @@ function detay(pid){
 
 /* ---------- Panel (admin) ---------- */
 function viewPanel(){
+  const adm = me().rol === 'admin';
   const aktif = S.people.filter(p => p.aktif && p.izinTakip);
   const B = new Map(aktif.map(p => [p.id, bakiye(p)]));
   const bek = S.requests.filter(r=>r.durum==='bekliyor');
@@ -830,10 +832,10 @@ function viewPanel(){
   return `
     <h1>İzin Paneli</h1>
     <p class="sub">${fmt(TODAY_ISO)} itibarıyla · Hakedişler işe giriş yıl dönümlerinde otomatik eklenir</p>
-    ${acilisEksik.length?`<div class="note w" style="margin-bottom:14px">${ic('warn',16)} <b>${acilisEksik.length} personelin</b> sisteme geçiş öncesi kullandığı izin henüz girilmedi; şu an tüm hakedişleri kullanılmamış görünüyor. Personel ekranından “Önceki kullanım” alanını doldurun.</div>`:''}
+    ${adm && acilisEksik.length?`<div class="note w" style="margin-bottom:14px">${ic('warn',16)} <b>${acilisEksik.length} personelin</b> sisteme geçiş öncesi kullandığı izin henüz girilmedi; şu an tüm hakedişleri kullanılmamış görünüyor. Personel ekranından “Önceki kullanım” alanını doldurun.</div>`:''}
     <div class="kpis">
       <div class="kpi"><div class="l">Aktif personel</div><div class="v num">${aktif.length}</div><div class="h">izin takibinde</div></div>
-      <div class="kpi click" onclick="ONAY_TUMU=true;go('onay')"><div class="l">Onay bekleyen</div><div class="v num">${bek.length}<small>talep</small></div><div class="h">${gunTxt(bek.reduce((s,r)=>s+r.gun,0))} gün</div></div>
+      <div class="kpi ${adm?'click':''}" ${adm?`onclick="ONAY_TUMU=true;go('onay')"`:''}><div class="l">Onay bekleyen</div><div class="v num">${bek.length}<small>talep</small></div><div class="h">${gunTxt(bek.reduce((s,r)=>s+r.gun,0))} gün</div></div>
       <div class="kpi"><div class="l">Bugün izinde</div><div class="v num">${izinde.length}</div><div class="h">${izinde.map(p=>esc(p.ad.split(' ')[0])).join(', ')||'—'}</div></div>
       <div class="kpi"><div class="l">Toplam kalan izin</div><div class="v num">${gunTxt(toplamKalan)}<small>gün</small></div><div class="h">kullanılmamış bakiye</div></div>
     </div>
@@ -847,9 +849,9 @@ function viewPanel(){
       <div class="card"><h2>Yaklaşan hakedişler (60 gün)</h2>
         ${yaklasanHak.length?`<table class="tbl"><tbody>${yaklasanHak.map(x=>`<tr style="cursor:pointer" onclick="detay('${x.p.id}')"><td><b>${esc(x.p.ad)}</b><div class="small muted">${esc(x.p.birim)} · ${x.s.k}. yıl</div></td><td class="num">${fmt(x.s.tarih)}</td><td class="r num"><b>+${x.s.gun}</b></td></tr>`).join('')}</tbody></table>`:'<div class="empty">60 gün içinde hakediş yok.</div>'}
       </div>
-      <div class="card"><h2>Kontrol edilmesi gerekenler</h2>
+      ${adm ? `<div class="card"><h2>Kontrol edilmesi gerekenler</h2>
         ${kontrol.length?`<table class="tbl"><tbody>${kontrol.map(k=>`<tr style="cursor:pointer" onclick="${k.a}"><td><b>${esc(k.t)}</b><div class="small muted">${esc(k.d)}</div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">Her şey tamam.</div>'}
-      </div>
+      </div>` : ''}
     </div>
     <div class="card">
       <div class="row" style="margin-bottom:10px"><h2 style="margin:0">Tüm personel bakiyeleri</h2><span class="sp"></span>
