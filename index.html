@@ -936,7 +936,8 @@ function duzenle(pid){
       ${yeni ? `<label class="chk"><input type="checkbox" id="e_duyuru" checked> Şirkete "aramıza katıldı" duyurusu gönderilsin (info@ adresinden)</label>` : ''}
       <button class="btn p block" onclick="personelKaydet('${p.id}')">Kaydet</button>
       ${!yeni ? `<div class="row note" style="margin-top:4px"><div><b>Kullanıcı adı:</b> ${esc(p.kullaniciAdi||'—')}<br><span class="small">${p.sonGiris?'Son giriş: '+esc(p.sonGiris):'Henüz giriş yapmadı'}${p.sifreDegisti?'':' · geçici şifre'}</span></div><span class="sp"></span>
-        ${p.aktif?`<button class="btn sm" onclick="sifreSifirla('${p.id}')">Şifre sıfırla</button>`:''}</div>`:''}
+        ${p.aktif?`<button class="btn sm" onclick="sifreSifirla('${p.id}')">Şifre sıfırla</button>`:''}</div>
+        <button class="btn block" style="margin-top:8px" onclick="duyuruGonder('${p.id}')">${ic('mail',16)} Şirkete ${p.aktif ? '"aramıza katıldı"' : 'ayrılış'} duyurusu gönder</button>`:''}
       ${!yeni && p.aktif ? `<hr><div class="fld"><label>İşten çıkış tarihi</label><input type="date" id="e_cikis" value="${TODAY_ISO}"></div>
         ${b?`<div class="note" style="margin:10px 0">Bugün itibarıyla kullanılmamış izin: <b>${gunTxt(b.kalan)} gün</b>. İş sözleşmesi sona erdiğinde kullanılmayan izin ücreti ödenmelidir (md. 59).</div>`:''}
         <label class="chk" style="margin-bottom:10px"><input type="checkbox" id="e_duyuru2" checked> Şirkete ayrılış bilgilendirmesi gönderilsin (info@ adresinden)</label>
@@ -967,6 +968,17 @@ function pasifAl(pid){
   const p = api.person(pid); if (!confirm(`${p.ad} ${fmt(c)} tarihiyle pasife alınsın mı? Uygulamaya girişi kapanır.`)) return;
   const d = document.getElementById('e_duyuru2');
   personelGonder({...p, aktif:false, cikis:c}, d ? d.checked : false);
+}
+function duyuruGonder(pid){
+  const p = api.person(pid);
+  run(async () => {
+    const k = await call('rpDuyuru', {personelId: pid, kontrol: true});
+    if (!k.acik){ toast('Duyurular kapalı: tablodaki Ayarlar > DUYURU_MAIL değerini EVET yapın.', 'warn'); return; }
+    const tur = p.aktif ? '"aramıza katıldı"' : 'ayrılış';
+    if (!confirm(`${p.ad} için şirkete ${tur} duyurusu gönderilsin mi?\n${k.alici} kişiye info@ adresinden gidecek.` + (k.once ? `\n\nDİKKAT: Bu duyuru ${k.once} tarihinde zaten gönderilmiş; tekrar gönderilecek.` : ''))) return;
+    const j = await call('rpDuyuru', {personelId: pid});
+    toast(esc(j.mesaj), 'ok');
+  });
 }
 function aktifAl(pid){ const p = api.person(pid); personelGonder({...p, aktif:true, cikis:''}); }
 function sifreSifirla(pid){
