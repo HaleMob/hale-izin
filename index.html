@@ -31,8 +31,9 @@ a{color:var(--navy)}
 .top{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 16px 10px;display:flex;align-items:center;gap:14px}
 .brand{display:flex;align-items:baseline;gap:8px;font-weight:800;letter-spacing:.14em;font-size:15px;white-space:nowrap}
 .brand small{font-weight:500;letter-spacing:.02em;opacity:.75;font-size:13px}
-.tabs{display:none;gap:4px;margin-left:12px}
-.tabs button{background:none;border:0;color:#fff;opacity:.72;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:600;display:flex;gap:6px;align-items:center}
+.tabs{display:none;gap:4px;margin-left:12px;min-width:0;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs.cok{gap:2px;margin-left:4px}.tabs.cok button{padding:8px 8px;font-size:14px;gap:5px}
+.tabs button{white-space:nowrap;flex:0 0 auto;background:none;border:0;color:#fff;opacity:.72;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:600;display:flex;gap:6px;align-items:center}
 .tabs button.on{opacity:1;background:rgba(255,255,255,.14)}
 .tabs button:hover{opacity:1}
 .who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px}
@@ -75,6 +76,9 @@ h2{font-size:16px;margin:0 0 10px}
 .chip.reddedildi{background:var(--bad-bg);color:var(--bad)}
 .chip.iptal,.chip.n{background:var(--gray-bg);color:var(--ink-2)}
 .chip.flag{background:var(--warn-bg);color:var(--warn);font-weight:600}
+.md.genis{max-width:920px}
+.ihg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px 16px;font-size:14px}
+.ihz{border-left:2px solid var(--line);margin:8px 0 0 6px}.ihzi{padding:8px 0 8px 14px;position:relative}.ihzi::before{content:'';position:absolute;left:-6px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--line)}.ihzi.gel::before{background:#c0392b}
 .avl{display:none}.avli{padding:11px 4px;border-bottom:1px solid var(--line)}.avli .sp{flex:1}
 @media (max-width:699px){.avl{display:block}.avt{display:none}}
 .muted{color:var(--muted)}
@@ -424,7 +428,7 @@ async function call(islem, data = {}, sessiz = false){
   } finally { if (!sessiz) busy(false); }
 }
 async function run(fn){ try { await fn(); } catch(e){ toast(esc(e.message), 'warn'); } }
-function oturumBitti(){ PTY = null; PTD = null; PRY = null; PRD = null; PRE = null; ICY = null; ICD = null; AVY = null; AVD = null; PT_KAYDIR = ''; TOKEN = null; lsSet(TKEY, null); S = {people:[], requests:[], user:null}; closeModal(); render(); }
+function oturumBitti(){ PTY = null; PTD = null; PRY = null; PRD = null; PRE = null; ICY = null; ICD = null; AVY = null; AVD = null; MAY = null; MAD = null; IHY = null; IHD = null; IH_ACIK = null; PT_KAYDIR = ''; TOKEN = null; lsSet(TKEY, null); S = {people:[], requests:[], user:null}; closeModal(); render(); }
 
 const api = {
   person: id => S.people.find(p => p.id === id),
@@ -468,6 +472,8 @@ const I = {
   grid:'<path d="M4 4h16v16H4zM4 10h16M4 15h16M10 4v16M15 4v16"/>',
   coin:'<circle cx="12" cy="12" r="9"/><path d="M9.5 7.5v9M9.5 11l5-2M9.5 14l5-2M14.5 16.5c-1 .6-2.6.5-5-.5"/>',
   law:'<path d="M12 4v16M7 20h10M5 7h14M8 7l-3 7a3 3 0 0 0 6 0L8 7zM16 7l-3 7a3 3 0 0 0 6 0l-3-7z"/>',
+  cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.5 9.5v.01M17.5 14.5v.01"/>',
+  gavel:'<path d="M13.5 4.5l6 6M11 7l6 6M12.2 5.8l-4.4 4.4M18.2 11.8l-4.4 4.4M10.5 11.5L4 18l2 2 6.5-6.5M4 21h9"/>',
   wallet:'<path d="M4 7a2 2 0 0 1 2-2h11v4"/><path d="M4 7v11a2 2 0 0 0 2 2h14V9H6a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.3"/>'
 };
 const ic = (n, s=18) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
@@ -501,6 +507,8 @@ function navFor(u){
   if (PRY) n.push(['prim','Prim','coin']);
   if (ICY) n.push(['icra','İcra','law']);
   if (AVY) n.push(['avans', AVY === 'kendi' ? 'Avanslarım' : 'Avans', 'wallet']);
+  if (MAY) n.push(['maas','Maaş','cash']);
+  if (IHY) n.push(['ihtar','İhtar','gavel']);
   return n;
 }
 function go(v){ VIEW = v; render(); window.scrollTo(0,0); }
@@ -514,6 +522,8 @@ function render(){
   if (PRY === null && !PRY_YUK) prYetkiAl();
   if (ICY === null && !ICY_YUK) icYetkiAl();
   if (AVY === null && !AVY_YUK) avYetkiAl();
+  if (MAY === null && !MAY_YUK) maYetkiAl();
+  if (IHY === null && !IHY_YUK) ihYetkiAl();
   const nav = navFor(u);
   if (!VIEW || !nav.some(n=>n[0]===VIEW)) VIEW = nav.length ? nav[0][0] : null;
   const b = bekleyenler(u);
@@ -521,11 +531,11 @@ function render(){
   app.innerHTML = `
     <header class="top">
       <div class="brand">HALE <small>Çalışan</small></div>
-      <nav class="tabs">${navBtns(false)}</nav>
+      <nav class="tabs${nav.length > 8 ? ' cok' : ''}">${navBtns(false)}</nav>
       <button class="who" onclick="hesabim()" title="Hesabım" style="background:none;border:0;color:inherit;cursor:pointer;padding:0"><div class="nm"><b>${esc(u.ad)}</b><span>${esc(ROLLER[u.rol])}</span></div><div class="av">${initials(u.ad)}</div></button>
       <button class="iconbtn" title="Yenile" onclick="run(async()=>{await call('veri');render();toast('Veriler güncellendi.','ok')})"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
     </header>
-    <main>${VIEW ? ({izinlerim:viewMine, onay:viewOnay, ekip:viewEkip, panel:viewPanel, personel:viewPersonel, puantaj:viewPuantaj, prim:viewPrim, icra:viewIcra, avans:viewAvans})[VIEW]() : (PTY === null || PTY_YUK || PRY === null || PRY_YUK || ICY === null || ICY_YUK || AVY === null || AVY_YUK ? '<p class="sub">Yükleniyor...</p>' : '<div class="empty">Bu hesapta görüntülenecek bir bölüm yok.</div>')}</main>
+    <main>${VIEW ? ({izinlerim:viewMine, onay:viewOnay, ekip:viewEkip, panel:viewPanel, personel:viewPersonel, puantaj:viewPuantaj, prim:viewPrim, icra:viewIcra, avans:viewAvans, maas:viewMaas, ihtar:viewIhtar})[VIEW]() : (PTY === null || PTY_YUK || PRY === null || PRY_YUK || ICY === null || ICY_YUK || AVY === null || AVY_YUK || MAY === null || MAY_YUK || IHY === null || IHY_YUK ? '<p class="sub">Yükleniyor...</p>' : '<div class="empty">Bu hesapta görüntülenecek bir bölüm yok.</div>')}</main>
     ${nav.length>1?`<nav class="bnav">${navBtns(true)}</nav>`:''}`;
   if (VIEW === 'puantaj' && PTD && PTD.ay !== PT_KAYDIR){ PT_KAYDIR = PTD.ay; ptKaydir(); }
 }
@@ -550,7 +560,7 @@ function girisYap(e){
   const k = document.getElementById('lu').value.trim(), s = document.getElementById('lp').value;
   run(async () => {
     const j = await call('giris', {kullaniciAdi:k, sifre:s});
-    TOKEN = j.token; lsSet(TKEY, TOKEN); PTY = null; PTD = null; PRY = null; PRD = null; PRE = null; ICY = null; ICD = null; AVY = null; AVD = null; PT_KAYDIR = ''; SIFRE_ZORUNLU = !!j.sifreDegistir; VIEW = null; render();
+    TOKEN = j.token; lsSet(TKEY, TOKEN); PTY = null; PTD = null; PRY = null; PRD = null; PRE = null; ICY = null; ICD = null; AVY = null; AVD = null; MAY = null; MAD = null; IHY = null; IHD = null; IH_ACIK = null; PT_KAYDIR = ''; SIFRE_ZORUNLU = !!j.sifreDegistir; VIEW = null; render();
   });
 }
 function viewSifre(zorunlu){
@@ -2254,6 +2264,338 @@ function avChip(id, tid){
   if (!t.kesildi) return avKesintiModal(id, t.ay);
   if (confirm(`${ptAyAd(t.ay)} kesintisi (${tl(t.kesilen)} TL) ${t.elle ? 'silinsin' : 'geri alınsın'} mi?`)) avIsaretle(tid, false);
 }
+
+/* ---------- MAAŞ (yalnızca MAAS_YETKILI) ---------- */
+let MAY = null, MAY_YUK = false, MAD = null, MA_HATA = '', MA_F = {tarih: TODAY_ISO, birim: 'TÜMÜ', q: ''};
+function maYetkiAl(){
+  MAY_YUK = true;
+  call('rpMaYetki', {}, true).then(j => { MAY = !!j.maYetki; }).catch(() => { MAY = false; }).finally(() => { MAY_YUK = false; render(); });
+}
+async function maYukle(){
+  MA_HATA = '';
+  try { MAD = (await call('rpMaVeri', {})).ma; } catch(e){ MA_HATA = e.message; toast(esc(e.message), 'warn'); }
+  render();
+}
+const maUygula = j => { MAD = j.ma; if (document.getElementById('ov')) closeModal(); render(); if (j.mesaj) toast(esc(j.mesaj), 'ok'); };
+const maKisi = id => MAD.kisiler.find(p => p.id === id) || {ad:'?', birim:'', gorev:''};
+const maKayitlar = id => MAD.kayitlar.filter(k => k.personelId === id).sort((a,b) => a.gecerlilik.localeCompare(b.gecerlilik));
+function maGecerli(id, t){ const l = maKayitlar(id).filter(k => k.gecerlilik <= t); return l.length ? {k: l[l.length-1], o: l.length > 1 ? l[l.length-2] : null} : null; }
+const maYuzde = (k, o) => o && o.net ? (k.net / o.net - 1) * 100 : null;
+const maYz = v => v == null ? '—' : (v >= 0 ? '+' : '') + v.toLocaleString('tr-TR', {maximumFractionDigits:1}) + '%';
+function maGenis(){ const m = document.querySelector('#ov .md'); if (m) m.classList.add('genis'); }
+
+function viewMaas(){
+  if (!MAD){
+    if (MA_HATA) return `<h1>Maaş</h1><div class="note b" style="margin:10px 0">${esc(MA_HATA)}</div><button class="btn" onclick="maYukle()">Tekrar dene</button>`;
+    if (!document.body.classList.contains('busy')) setTimeout(maYukle, 0);
+    return `<h1>Maaş</h1><p class="sub">Yükleniyor…</p>`;
+  }
+  const t = MA_F.tarih || TODAY_ISO;
+  const calisan = MAD.kisiler.filter(p => (p.aktif || (p.cikis && p.cikis >= t)) && (!p.giris || p.giris <= t));
+  const birimler = [...new Set(calisan.map(p => p.birim).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
+  const q = MA_F.q.toLocaleLowerCase('tr');
+  const satir = calisan.filter(p => (MA_F.birim === 'TÜMÜ' || p.birim === MA_F.birim) && p.ad.toLocaleLowerCase('tr').includes(q))
+    .map(p => ({p, g: maGecerli(p.id, t)})).sort((a,b) => String(a.p.birim).localeCompare(String(b.p.birim),'tr') || a.p.ad.localeCompare(b.p.ad,'tr'));
+  const kayitli = satir.filter(x => x.g), eksik = satir.filter(x => !x.g);
+  const top = f => kayitli.reduce((s,x) => s + f(x.g.k), 0);
+  const zamlar = kayitli.map(x => maYuzde(x.g.k, x.g.o)).filter(v => v != null);
+  return `<div class="row"><div><h1>Maaş</h1><p class="sub">Net maaş, aylık yol ve yemek. Bu sekmeyi yalnızca yetkili iki kişi görür.</p></div></div>
+    <div class="ptbar"><div class="fld" style="margin:0"><input type="date" value="${t}" onchange="MA_F.tarih=this.value||TODAY_ISO;render()" title="Bu tarihte geçerli maaşlar" style="height:38px"></div>
+      <span class="small muted">tarihinde geçerli</span><span class="sp"></span>
+      <button class="btn sm" onclick="maExcel()">${ic('dl',16)} Excel</button>
+      <button class="btn sm" onclick="maTopluModal()">${ic('users',16)} Toplu zam</button>
+      <button class="btn sm p" onclick="maKayitModal()">${ic('plus',16)} Kayıt</button></div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Personel</div><div class="v num">${kayitli.length}<small>/ ${satir.length}</small></div><div class="h">${eksik.length ? `<span style="color:var(--warn)">${eksik.length} kişinin kaydı yok</span>` : 'hepsi kayıtlı'}</div></div>
+      <div class="kpi"><div class="l">Aylık net maaş</div><div class="v num" style="font-size:22px">${tl0(top(k=>k.net))}<small>TL</small></div><div class="h">toplam</div></div>
+      <div class="kpi"><div class="l">Net + yol + yemek</div><div class="v num" style="font-size:22px">${tl0(top(k=>k.net+k.yol+k.yemek))}<small>TL</small></div><div class="h">yol ${tl0(top(k=>k.yol))} · yemek ${tl0(top(k=>k.yemek))}</div></div>
+      <div class="kpi"><div class="l">Ortalama son zam</div><div class="v num" style="font-size:22px">${zamlar.length ? maYz(zamlar.reduce((s,v)=>s+v,0)/zamlar.length) : '—'}</div><div class="h">${zamlar.length} kişide önceki kayıt var</div></div>
+    </div>
+    <div class="filters">
+      <div class="seg">${['TÜMÜ'].concat(birimler).map(b => `<button class="${MA_F.birim===b?'on':''}" onclick="MA_F.birim='${esc(b)}';render()">${b==='TÜMÜ'?'Tümü':esc(b)}</button>`).join('')}</div>
+      <input class="search" id="maq" placeholder="İsim ara…" value="${esc(MA_F.q)}" oninput="MA_F.q=this.value;maAra()">
+    </div>
+    <div class="card">
+      <div class="avl">${satir.map(({p,g}) => `<div class="avli" style="cursor:pointer" onclick="maGecmis('${p.id}')"><div class="row" style="gap:8px"><div style="flex:1;min-width:0"><b>${esc(p.ad)}</b><div class="small muted">${esc(p.birim)} · ${esc(p.gorev||'')}</div></div>
+          ${g ? `<div style="text-align:right"><b class="num">${tl(g.k.net)}</b><div class="small muted">${maYz(maYuzde(g.k,g.o))}</div></div>` : '<span class="chip bekliyor">Kayıt yok</span>'}</div>
+          ${g ? `<div class="small muted" style="margin-top:4px">Yol ${tl(g.k.yol)} · Yemek ${tl(g.k.yemek)} · ${fmt(g.k.gecerlilik)} tarihinden beri</div>` : ''}</div>`).join('') || '<div class="empty">Personel yok.</div>'}</div>
+      <div class="avt" style="overflow-x:auto"><table class="tbl" style="min-width:760px"><thead><tr><th>Personel</th><th>Birim</th><th class="r">Net maaş</th><th class="r">Yol</th><th class="r">Yemek</th><th class="r">Toplam</th><th class="r">Önceki net</th><th class="r">Zam</th><th>Geçerlilik</th><th></th></tr></thead><tbody>
+        ${satir.map(({p,g}) => `<tr style="cursor:pointer" onclick="maGecmis('${p.id}')"><td><b>${esc(p.ad)}</b><div class="small muted">${esc(p.gorev||'')}${p.aktif?'':' · ayrıldı'}</div></td><td class="small">${esc(p.birim)}</td>
+          ${g ? `<td class="r num"><b>${tl(g.k.net)}</b></td><td class="r num">${tl(g.k.yol)}</td><td class="r num">${tl(g.k.yemek)}</td><td class="r num">${tl(g.k.net+g.k.yol+g.k.yemek)}</td>
+            <td class="r num muted">${g.o?tl(g.o.net):'—'}</td><td class="r num">${maYz(maYuzde(g.k,g.o))}</td><td class="small">${fmt(g.k.gecerlilik)}${g.k.aciklama?`<div class="muted">${esc(g.k.aciklama)}</div>`:''}</td>`
+            : `<td colspan="7"><span class="chip bekliyor">Bu tarihte kayıt yok</span></td>`}
+          <td class="r"><button class="btn ghost sm" onclick="event.stopPropagation();maGecmis('${p.id}')">Geçmiş</button></td></tr>`).join('')}
+        ${kayitli.length ? `<tr style="background:var(--navy-l)"><td colspan="2"><b>Toplam</b></td><td class="r num"><b>${tl(top(k=>k.net))}</b></td><td class="r num">${tl(top(k=>k.yol))}</td><td class="r num">${tl(top(k=>k.yemek))}</td><td class="r num"><b>${tl(top(k=>k.net+k.yol+k.yemek))}</b></td><td colspan="4"></td></tr>` : ''}
+      </tbody></table></div>
+    </div>`;
+}
+function maAra(){ const pos = document.activeElement && document.activeElement.selectionStart; render(); const s = document.getElementById('maq'); if (s){ s.focus(); try{ s.setSelectionRange(pos,pos); }catch(e){} } }
+
+function maGecmis(id){
+  const p = maKisi(id), l = maKayitlar(id).slice().reverse();
+  modal(esc(p.ad) + ' · maaş geçmişi', `
+    <p class="sub" style="margin-top:-4px">${esc(p.birim)} · ${esc(p.gorev||'')}${p.giris?' · işe giriş '+fmt(p.giris):''}</p>
+    ${l.length ? `<table class="tbl"><thead><tr><th>Geçerlilik</th><th class="r">Net</th><th class="r">Zam</th><th class="r">Yol</th><th class="r">Yemek</th><th></th></tr></thead><tbody>
+      ${l.map((k,i) => `<tr><td>${fmt(k.gecerlilik)}${k.aciklama?`<div class="small muted">${esc(k.aciklama)}</div>`:''}</td><td class="r num"><b>${tl(k.net)}</b></td><td class="r num">${maYz(maYuzde(k, l[i+1]))}</td><td class="r num">${tl(k.yol)}</td><td class="r num">${tl(k.yemek)}</td>
+        <td class="r" style="white-space:nowrap"><button class="btn ghost sm" onclick="maKayitModal('${k.id}')" aria-label="Düzenle">${ic('edit',16)}</button></td></tr>`).join('')}</tbody></table>
+      <p class="small muted">Giren: ${esc(l[0].giren||'')} · ${esc(l[0].zaman||'')}</p>` : '<div class="empty">Henüz maaş kaydı yok.</div>'}
+    <button class="btn p block" onclick="maKayitModal(null,'${id}')">${ic('plus',16)} Yeni maaş / zam kaydı</button>`);
+}
+function maKayitModal(kid, pid){
+  const e = kid ? MAD.kayitlar.find(k => k.id === kid) : null;
+  const son = !e && pid ? maGecerli(pid, '9999-12-31') : null;
+  const k = e || {personelId: pid || '', gecerlilik: TODAY_ISO, net: '', yol: son ? son.k.yol : '', yemek: son ? son.k.yemek : '', aciklama: ''};
+  const kisiler = MAD.kisiler.filter(p => p.aktif || p.id === k.personelId).sort((a,b)=>a.ad.localeCompare(b.ad,'tr'));
+  modal(e ? 'Maaş kaydını düzenle' : 'Maaş kaydı', `<div class="f">
+    <div class="fld"><label>Personel</label><select id="mk_p" ${e?'disabled':''}><option value="">Seçin…</option>${kisiler.map(p=>`<option value="${p.id}" ${p.id===k.personelId?'selected':''}>${esc(p.ad)} · ${esc(p.birim)}</option>`).join('')}</select></div>
+    <div class="f2"><div class="fld"><label>Geçerlilik tarihi</label><input type="date" id="mk_t" value="${k.gecerlilik}"></div>
+      <div class="fld"><label>Net maaş (TL)</label><input id="mk_n" inputmode="decimal" value="${k.net!==''?tl(k.net):''}" placeholder="${son?'şu an '+tl(son.k.net):''}"></div></div>
+    <div class="f2"><div class="fld"><label>Yol (aylık TL)</label><input id="mk_y" inputmode="decimal" value="${k.yol!==''?tl(k.yol):''}"></div>
+      <div class="fld"><label>Yemek (aylık TL)</label><input id="mk_ye" inputmode="decimal" value="${k.yemek!==''?tl(k.yemek):''}"></div></div>
+    <div class="fld"><label>Açıklama</label><input id="mk_a" value="${esc(k.aciklama||'')}" placeholder="ör. 2027 yıllık zam, ara zam, terfi"></div>
+    <button class="btn p block" onclick="maKaydet('${e?e.id:''}')">Kaydet</button>
+    ${e ? `<button class="btn bad block" onclick="maSil('${e.id}')">Bu kaydı sil</button>` : ''}
+  </div>`);
+}
+function maKaydet(id){
+  const g = x => document.getElementById(x), e = id ? MAD.kayitlar.find(k => k.id === id) : null;
+  const kayit = {id, personelId: e ? e.personelId : g('mk_p').value, gecerlilik: g('mk_t').value, net: prSayi(g('mk_n').value), yol: prSayi(g('mk_y').value), yemek: prSayi(g('mk_ye').value), aciklama: g('mk_a').value};
+  if (!kayit.personelId){ toast('Personel seçin.', 'warn'); return; }
+  run(async () => maUygula(await call('rpMaKaydet', {kayit})));
+}
+function maSil(id){ if (!confirm('Bu maaş kaydı silinsin mi?')) return; run(async () => maUygula(await call('rpMaSil', {id}))); }
+function maExcel(){ run(async () => { const j = await call('rpMaExcel', {tarih: MA_F.tarih}); icIndir(j.dosya, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }); }
+
+/* Toplu zam: yeni yıl zammını tek ekrandan gir */
+function maTopluModal(){
+  const y = new Date().getMonth() >= 10 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+  const t = new Date().getMonth() >= 10 ? `${y}-01-01` : TODAY_ISO;
+  const kisiler = MAD.kisiler.filter(p => p.aktif).sort((a,b) => String(a.birim).localeCompare(String(b.birim),'tr') || a.ad.localeCompare(b.ad,'tr'));
+  modal('Toplu zam', `
+    <p class="sub" style="margin-top:-4px">Aynı tarihten geçerli yeni maaşları tek seferde girin. Yeni net boş bırakılan kişi atlanır. Aynı tarihte kaydı olanın kaydı güncellenir.</p>
+    <div class="f2"><div class="fld"><label>Geçerlilik tarihi</label><input type="date" id="mt_t" value="${t}"></div>
+      <div class="fld"><label>Açıklama</label><input id="mt_a" value="${y} yıllık zam"></div></div>
+    <div class="row" style="gap:8px;margin:12px 0;flex-wrap:wrap"><div class="fld" style="margin:0;width:110px"><input id="mt_y" inputmode="decimal" placeholder="Zam %"></div>
+      <button class="btn sm" onclick="maTopluYuzde()">Herkese % uygula</button><span class="small muted">Sonra kişi kişi düzeltebilirsiniz.</span></div>
+    <div style="overflow-x:auto"><table class="tbl" style="min-width:560px"><thead><tr><th>Personel</th><th class="r">Şu anki net</th><th>Yeni net</th><th class="r">Zam</th><th>Yol</th><th>Yemek</th></tr></thead><tbody>
+      ${kisiler.map(p => { const g = maGecerli(p.id, '9999-12-31'); return `<tr data-p="${p.id}" data-net="${g?g.k.net:0}"><td><b>${esc(p.ad)}</b><div class="small muted">${esc(p.birim)}</div></td>
+        <td class="r num muted">${g?tl(g.k.net):'—'}</td><td><input class="mtn" inputmode="decimal" style="width:110px;height:36px;border:1px solid #d4dbe3;border-radius:9px;padding:0 8px" oninput="maTopluYz(this)"></td>
+        <td class="r num mtz">—</td><td><input class="mty" inputmode="decimal" value="${g?tl(g.k.yol):''}" style="width:90px;height:36px;border:1px solid #d4dbe3;border-radius:9px;padding:0 8px"></td>
+        <td><input class="mtye" inputmode="decimal" value="${g?tl(g.k.yemek):''}" style="width:90px;height:36px;border:1px solid #d4dbe3;border-radius:9px;padding:0 8px"></td></tr>`; }).join('')}
+    </tbody></table></div>
+    <button class="btn p block" style="margin-top:12px" onclick="maTopluKaydet()">Kaydet</button>`);
+  maGenis();
+}
+function maTopluYz(inp){
+  const tr = inp.closest('tr'), eski = +tr.dataset.net, n = prSayi(inp.value);
+  tr.querySelector('.mtz').textContent = n && eski ? maYz((n/eski-1)*100) : '—';
+}
+function maTopluYuzde(){
+  const y = prSayi(document.getElementById('mt_y').value); if (!y){ toast('Zam yüzdesini yazın.', 'warn'); return; }
+  document.querySelectorAll('#ov tr[data-p]').forEach(tr => { const e = +tr.dataset.net; if (!e) return; const i = tr.querySelector('.mtn'); i.value = tl(Math.round(e * (1 + y/100))); maTopluYz(i); });
+}
+function maTopluKaydet(){
+  const satirlar = [...document.querySelectorAll('#ov tr[data-p]')].map(tr => ({personelId: tr.dataset.p, net: prSayi(tr.querySelector('.mtn').value), yol: prSayi(tr.querySelector('.mty').value), yemek: prSayi(tr.querySelector('.mtye').value)})).filter(s => s.net > 0);
+  if (!satirlar.length){ toast('En az bir kişi için yeni net maaş girin.', 'warn'); return; }
+  const gecerlilik = document.getElementById('mt_t').value, aciklama = document.getElementById('mt_a').value;
+  if (!confirm(`${satirlar.length} kişi için ${fmt(gecerlilik)} tarihinden geçerli maaş kaydedilsin mi?`)) return;
+  run(async () => maUygula(await call('rpMaToplu', {gecerlilik, aciklama, satirlar})));
+}
+
+/* ---------- İHTAR VE DAVA (yalnızca IHTAR_YETKILI) ---------- */
+let IHY = null, IHY_YUK = false, IHD = null, IH_HATA = '', IH_F = {tur: 'tumu', durum: 'acik', q: ''}, IH_ACIK = null;
+function ihYetkiAl(){
+  IHY_YUK = true;
+  call('rpIhYetki', {}, true).then(j => { IHY = !!j.ihYetki; }).catch(() => { IHY = false; }).finally(() => { IHY_YUK = false; render(); });
+}
+async function ihYukle(){
+  IH_HATA = '';
+  try { IHD = (await call('rpIhVeri', {})).ih; } catch(e){ IH_HATA = e.message; toast(esc(e.message), 'warn'); }
+  render();
+}
+function ihUygula(j, detay){
+  IHD = j.ih; render();
+  if (j.mesaj) toast(esc(j.mesaj), 'ok');
+  const id = detay === undefined ? IH_ACIK : detay;
+  if (id && IHD.dosyalar.some(d => d.id === id)) ihDetay(id); else closeModal();
+}
+const ihKisiAd = d => { const p = IHD.kisiler.find(x => x.id === d.personelId); return p ? p.ad : (d.kisiAd || '?'); };
+const ihKisi = d => IHD.kisiler.find(x => x.id === d.personelId);
+const ihHat = o => ['durusma','son_tarih','toplanti'].includes(o.tur) || o.hatirlat !== '';
+const ihKalanGun = t => Math.round((new Date(t+'T00:00') - new Date(IHD.bugun+'T00:00')) / 864e5);
+const ihKalanYazi = t => { const g = ihKalanGun(t); return g === 0 ? '<b style="color:var(--bad)">bugün</b>' : g === 1 ? '<b style="color:var(--warn)">yarın</b>' : g < 0 ? `${-g} gün önce` : `${g} gün kaldı`; };
+const IH_RENK = {gelen_ihtar:'bekliyor', arabuluculuk:'flag', dava:'reddedildi', disiplin:'n'};
+const ihSiradaki = d => d.olaylar.find(o => o.tarih >= IHD.bugun && ihHat(o));
+
+function viewIhtar(){
+  if (!IHD){
+    if (IH_HATA) return `<h1>İhtar ve dava</h1><div class="note b" style="margin:10px 0">${esc(IH_HATA)}</div><button class="btn" onclick="ihYukle()">Tekrar dene</button>`;
+    if (!document.body.classList.contains('busy')) setTimeout(ihYukle, 0);
+    return `<h1>İhtar ve dava</h1><p class="sub">Yükleniyor…</p>`;
+  }
+  const D = IHD.dosyalar, acik = D.filter(d => d.durum === 'acik'), yil = IHD.bugun.slice(0,4);
+  const yaklasan = [];
+  acik.forEach(d => d.olaylar.filter(o => ihHat(o) && o.tarih >= IHD.bugun && ihKalanGun(o.tarih) <= 60).forEach(o => yaklasan.push({d, o})));
+  yaklasan.sort((a,b) => (a.o.tarih + a.o.saat).localeCompare(b.o.tarih + b.o.saat));
+  const giderYil = D.reduce((s,d) => s + d.giderler.filter(g => g.tarih.slice(0,4) === yil).reduce((x,g)=>x+g.tutar,0), 0);
+  const q = IH_F.q.toLocaleLowerCase('tr');
+  const liste = D.filter(d => (IH_F.tur === 'tumu' || d.tur === IH_F.tur) && (IH_F.durum === 'tumu' || (IH_F.durum === 'acik' ? d.durum === 'acik' : d.durum !== 'acik'))
+      && (ihKisiAd(d) + ' ' + d.konu + ' ' + d.dosyaNo + ' ' + d.merci).toLocaleLowerCase('tr').includes(q))
+    .sort((a,b) => { const sa = ihSiradaki(a), sb = ihSiradaki(b); return (sa ? 0 : 1) - (sb ? 0 : 1) || (sa && sb ? sa.tarih.localeCompare(sb.tarih) : 0) || String(b.baslangic).localeCompare(String(a.baslangic)); });
+  return `<div class="row"><div><h1>İhtar ve dava</h1><p class="sub">Gelen ihtarnameler, arabuluculuk, davalar, disiplin ihtarları ve bize maliyetleri. Bu sekmeyi yalnızca yetkili iki kişi görür.</p></div></div>
+    <div class="ptbar"><span class="sp"></span>
+      <button class="btn sm" onclick="ihExcel()">${ic('dl',16)} Excel</button>
+      <button class="btn sm p" onclick="ihDosyaModal()">${ic('plus',16)} Yeni kayıt</button></div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Devam eden</div><div class="v num">${acik.length}</div><div class="h">${Object.keys(IHD.turler).map(t => { const n = acik.filter(d=>d.tur===t).length; return n ? n + ' ' + IHD.turler[t].toLocaleLowerCase('tr') : ''; }).filter(Boolean).join(' · ') || '—'}</div></div>
+      <div class="kpi"><div class="l">Yaklaşan tarih</div><div class="v num">${yaklasan.filter(x=>ihKalanGun(x.o.tarih)<=30).length}</div><div class="h">önümüzdeki 30 gün</div></div>
+      <div class="kpi"><div class="l">${yil} gideri</div><div class="v num" style="font-size:22px">${tl0(giderYil)}<small>TL</small></div><div class="h">bu yıl ödenen</div></div>
+      <div class="kpi"><div class="l">Toplam maliyet</div><div class="v num" style="font-size:22px">${tl0(D.reduce((s,d)=>s+d.toplamGider,0))}<small>TL</small></div><div class="h">tüm dosyalar</div></div>
+    </div>
+    ${yaklasan.length ? `<div class="card" style="border-left:4px solid #c0392b"><h2>Yaklaşan duruşma ve son tarihler</h2>
+      ${yaklasan.slice(0,8).map(({d,o}) => `<div class="avli" style="cursor:pointer" onclick="ihDetay('${d.id}')"><div class="row" style="gap:10px">
+        <div style="min-width:92px"><b>${fmt(o.tarih)}</b>${o.saat?` <span class="muted">${o.saat}</span>`:''}<div class="small">${ihKalanYazi(o.tarih)}</div></div>
+        <div style="flex:1;min-width:0"><b>${esc(IHD.olayTur[o.tur])}</b> · ${esc(ihKisiAd(d))}<div class="small muted">${esc(IHD.turler[d.tur])}${d.merci?' · '+esc(d.merci):''}${d.dosyaNo?' · '+esc(d.dosyaNo):''}${o.aciklama?' · '+esc(o.aciklama):''}</div></div></div></div>`).join('')}
+      <p class="small muted" style="margin:8px 0 0">Bu tarihlerden ${IHD.hatirlatGun} gün önce ve günü sabahı yetkililere hatırlatma maili gider.</p></div>` : ''}
+    <div class="filters">
+      <div class="seg">${[['tumu','Tümü']].concat(Object.entries(IHD.turler)).map(([k,t]) => `<button class="${IH_F.tur===k?'on':''}" onclick="IH_F.tur='${k}';render()">${esc(t)}</button>`).join('')}</div>
+      <div class="seg">${[['acik','Devam eden'],['kapali','Sonuçlanan'],['tumu','Tümü']].map(([k,t]) => `<button class="${IH_F.durum===k?'on':''}" onclick="IH_F.durum='${k}';render()">${t}</button>`).join('')}</div>
+      <input class="search" id="ihq" placeholder="Kişi, konu, dosya no ara…" value="${esc(IH_F.q)}" oninput="IH_F.q=this.value;ihAra()">
+    </div>
+    ${liste.length ? liste.map(ihKart).join('') : `<div class="card empty">${D.length ? 'Bu filtrede kayıt yok.' : 'Henüz kayıt yok. "Yeni kayıt" ile gelen bir ihtarname, arabuluculuk, dava ya da disiplin ihtarı ekleyin.'}</div>`}`;
+}
+function ihAra(){ const pos = document.activeElement && document.activeElement.selectionStart; render(); const s = document.getElementById('ihq'); if (s){ s.focus(); try{ s.setSelectionRange(pos,pos); }catch(e){} } }
+function ihKart(d){
+  const p = ihKisi(d), s = ihSiradaki(d);
+  return `<div class="card" style="cursor:pointer" onclick="ihDetay('${d.id}')">
+    <div class="row" style="align-items:flex-start;gap:8px"><div style="flex:1;min-width:0">
+      <h2 style="margin:0">${esc(ihKisiAd(d))} <span class="chip ${IH_RENK[d.tur]}">${esc(IHD.turler[d.tur])}</span> ${d.durum!=='acik'?`<span class="chip n">${esc(IHD.durumlar[d.durum])}</span>`:''}</h2>
+      <div class="small muted">${p ? esc(p.birim) + (p.aktif ? '' : ' · işten ayrıldı') : 'sistemde kayıtlı değil'} · ${fmt(d.baslangic)}${d.merci?' · '+esc(d.merci):''}${d.dosyaNo?' · '+esc(d.dosyaNo):''}</div>
+      ${d.konu ? `<div style="margin-top:6px">${esc(d.konu)}${d.talep?` · talep <b>${tl(d.talep)} TL</b>`:''}</div>` : ''}
+      ${d.bizimAvukat ? `<div class="small muted">Avukat: ${esc(d.bizimAvukat)}</div>` : ''}</div>
+      <div style="text-align:right"><div class="small muted">Maliyet</div><b class="num">${tl(d.toplamGider)} TL</b></div></div>
+    ${s ? `<div class="note w" style="margin:10px 0 0"><b>${esc(IHD.olayTur[s.tur])}:</b> ${fmt(s.tarih)}${s.saat?' '+s.saat:''} · ${ihKalanYazi(s.tarih)}</div>` : ''}
+  </div>`;
+}
+
+/* Detay */
+function ihDetay(id){
+  IH_ACIK = id;
+  const d = IHD.dosyalar.find(x => x.id === id); if (!d) return;
+  const p = ihKisi(d), kal = {};
+  d.giderler.forEach(g => kal[g.kalem] = (kal[g.kalem]||0) + g.tutar);
+  const bilgi = [['Tür', IHD.turler[d.tur]], ['Durum', IHD.durumlar[d.durum]], ['Tarih', fmt(d.baslangic)], ['Konu', d.konu], ['Merci', d.merci], ['Dosya no', d.dosyaNo],
+    ['Talep', d.talep ? tl(d.talep) + ' TL' : ''], ['Bizim avukat', d.bizimAvukat], ['Avukat iletişim', d.avukatIletisim], ['Karşı taraf avukatı', d.karsiAvukat],
+    ['Sonuç', d.sonuc], ['Sonuç tarihi', d.sonucTarihi ? fmt(d.sonucTarihi) : ''], ['Not', d.not]].filter(x => x[1]);
+  modal(esc(ihKisiAd(d)) + ' · ' + esc(IHD.turler[d.tur]), `
+    <p class="sub" style="margin-top:-4px">${p ? esc(p.birim) + ' · ' + esc(p.gorev||'') + (p.aktif ? '' : ' · işten ayrıldı') : 'Sistemde kayıtlı olmayan kişi'}</p>
+    <div class="ihg">${bilgi.map(([k,v]) => `<div><div class="small muted">${k}</div><div>${esc(v)}</div></div>`).join('')}</div>
+    <div class="row" style="gap:8px;margin:12px 0 4px"><button class="btn sm" onclick="ihDosyaModal('${d.id}')">${ic('edit',16)} Bilgileri düzenle</button></div>
+    <div class="row" style="margin-top:16px"><h2 style="margin:0">Gelişmeler ve tarihler</h2><span class="sp"></span><button class="btn sm p" onclick="ihOlayModal('${d.id}')">${ic('plus',16)} Ekle</button></div>
+    ${d.olaylar.length ? `<div class="ihz">${d.olaylar.slice().reverse().map(o => `<div class="ihzi ${o.tarih>=IHD.bugun&&ihHat(o)?'gel':''}">
+      <div class="row" style="gap:8px"><div style="flex:1;min-width:0"><b>${fmt(o.tarih)}${o.saat?' '+o.saat:''}</b> · ${esc(IHD.olayTur[o.tur])}${o.tarih>=IHD.bugun&&ihHat(o)?' · '+ihKalanYazi(o.tarih):''}
+        ${o.aciklama?`<div class="small">${esc(o.aciklama)}</div>`:''}<div class="small muted">${esc(o.giren||'')}${o.belgeVar?` · <a href="javascript:ihBelge('${o.id}')">belgeyi aç</a>`:''}</div></div>
+        <button class="btn ghost sm" onclick="ihOlayModal('${d.id}','${o.id}')" aria-label="Düzenle">${ic('edit',16)}</button></div></div>`).join('')}</div>`
+      : '<div class="empty">Henüz gelişme yok. Tebligat, duruşma, son tarih ya da toplantı ekleyin; belge de yükleyebilirsiniz.</div>'}
+    <div class="row" style="margin-top:16px"><h2 style="margin:0">Giderler · ${tl(d.toplamGider)} TL</h2><span class="sp"></span><button class="btn sm p" onclick="ihGiderModal('${d.id}')">${ic('plus',16)} Gider</button></div>
+    ${d.giderler.length ? `<div style="overflow-x:auto"><table class="tbl" style="min-width:460px"><thead><tr><th>Tarih</th><th>Kalem</th><th class="r">Tutar</th><th></th></tr></thead><tbody>
+      ${d.giderler.map(g => `<tr><td>${fmt(g.tarih)}</td><td>${esc(g.kalem)}${g.aciklama?`<div class="small muted">${esc(g.aciklama)}</div>`:''}${g.belgeVar?` <a class="small" href="javascript:ihBelge('${g.id}')">dekont</a>`:''}</td>
+        <td class="r num"><b>${tl(g.tutar)}</b></td><td class="r"><button class="btn ghost sm" onclick="ihGiderModal('${d.id}','${g.id}')" aria-label="Düzenle">${ic('edit',16)}</button></td></tr>`).join('')}
+      ${Object.keys(kal).length > 1 && Object.keys(kal).length < d.giderler.length ? Object.keys(kal).sort((a,b)=>kal[b]-kal[a]).map(k => `<tr class="small" style="background:var(--navy-l)"><td></td><td>${esc(k)}</td><td class="r num">${tl(kal[k])}</td><td></td></tr>`).join('') : ''}
+      </tbody></table></div>` : '<div class="empty">Henüz gider yok.</div>'}`);
+  maGenis();
+}
+
+/* Dosya ekle / düzenle */
+function ihDosyaModal(id){
+  const d = id ? IHD.dosyalar.find(x => x.id === id) : {personelId:'', kisiAd:'', tur:'gelen_ihtar', konu:'', baslangic:TODAY_ISO, merci:'', dosyaNo:'', bizimAvukat:'', avukatIletisim:'', karsiAvukat:'', talep:'', durum:'acik', sonuc:'', sonucTarihi:'', not:''};
+  const kisiler = IHD.kisiler.slice().sort((a,b) => (b.aktif?1:0)-(a.aktif?1:0) || a.ad.localeCompare(b.ad,'tr'));
+  const disari = !d.personelId && !!d.kisiAd;
+  const avukatlar = [...new Set(IHD.dosyalar.map(x => x.bizimAvukat).filter(Boolean))];
+  modal(id ? 'Kaydı düzenle' : 'Yeni ihtar / dava kaydı', `<div class="f">
+    <div class="fld"><label>Kişi</label><select id="id_p" onchange="document.getElementById('id_kw').style.display=this.value==='__'?'':'none'">
+      <option value="">Seçin…</option>${kisiler.map(p=>`<option value="${p.id}" ${p.id===d.personelId?'selected':''}>${esc(p.ad)} · ${esc(p.birim)}${p.aktif?'':' (ayrıldı)'}</option>`).join('')}
+      <option value="__" ${disari?'selected':''}>Listede yok, adını yazacağım</option></select></div>
+    <div class="fld" id="id_kw" style="${disari?'':'display:none'}"><label>Ad soyad</label><input id="id_k" value="${esc(d.kisiAd||'')}" placeholder="Sistemde olmayan eski çalışan"></div>
+    <div class="f2"><div class="fld"><label>Tür</label><select id="id_t">${Object.entries(IHD.turler).map(([k,t])=>`<option value="${k}" ${d.tur===k?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Tarih</label><input type="date" id="id_b" value="${d.baslangic}"></div></div>
+    <div class="fld"><label>Konu</label><input id="id_ko" list="ih_konu" value="${esc(d.konu)}" placeholder="ör. Fazla mesai alacağı, işe iade, geç gelme">
+      <datalist id="ih_konu">${['İşe iade','Kıdem ve ihbar tazminatı','Fazla mesai alacağı','Yıllık izin ücreti','Ücret alacağı','Hafta tatili / UBGT alacağı','Manevi tazminat / mobbing','Geç gelme / devamsızlık','Görev ihmali','Tutanak'].map(x=>`<option value="${x}">`).join('')}</datalist></div>
+    <div class="f2"><div class="fld"><label>Merci</label><input id="id_m" value="${esc(d.merci)}" placeholder="Noter, arabuluculuk bürosu, mahkeme"></div>
+      <div class="fld"><label>Dosya / yevmiye no</label><input id="id_n" value="${esc(d.dosyaNo)}"></div></div>
+    <div class="f2"><div class="fld"><label>Bizim avukat / büro</label><input id="id_a" list="ih_av" value="${esc(d.bizimAvukat)}"><datalist id="ih_av">${avukatlar.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>
+      <div class="fld"><label>Avukat telefon / e-posta</label><input id="id_ai" value="${esc(d.avukatIletisim)}"></div></div>
+    <div class="f2"><div class="fld"><label>Karşı taraf avukatı</label><input id="id_ka" value="${esc(d.karsiAvukat)}"></div>
+      <div class="fld"><label>Talep edilen tutar (TL)</label><input id="id_ta" inputmode="decimal" value="${d.talep?tl(d.talep):''}"></div></div>
+    <div class="f2"><div class="fld"><label>Durum</label><select id="id_d">${Object.entries(IHD.durumlar).map(([k,t])=>`<option value="${k}" ${d.durum===k?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+      <div class="fld"><label>Sonuç tarihi</label><input type="date" id="id_st" value="${d.sonucTarihi||''}"></div></div>
+    <div class="fld"><label>Sonuç</label><input id="id_s" value="${esc(d.sonuc)}" placeholder="ör. Arabuluculukta 40.000 TL'ye anlaşıldı"></div>
+    <div class="fld"><label>Not</label><textarea id="id_no">${esc(d.not)}</textarea></div>
+    <button class="btn p block" onclick="ihDosyaKaydet('${id||''}')">Kaydet</button>
+    ${id && me().rol === 'admin' && !d.giderler.length ? `<button class="btn bad block" onclick="ihDosyaSil('${id}')">Kaydı sil</button>` : ''}
+  </div>`);
+}
+function ihDosyaKaydet(id){
+  const g = x => document.getElementById(x).value, pid = g('id_p');
+  if (!pid){ toast('Kişiyi seçin.', 'warn'); return; }
+  const dosya = {id, personelId: pid === '__' ? '' : pid, kisiAd: pid === '__' ? g('id_k') : '', tur: g('id_t'), baslangic: g('id_b'), konu: g('id_ko'), merci: g('id_m'), dosyaNo: g('id_n'),
+    bizimAvukat: g('id_a'), avukatIletisim: g('id_ai'), karsiAvukat: g('id_ka'), talep: prSayi(g('id_ta')), durum: g('id_d'), sonucTarihi: g('id_st'), sonuc: g('id_s'), not: g('id_no')};
+  run(async () => { const j = await call('rpIhDosya', {dosya}); ihUygula(j, j.dosyaId); });
+}
+function ihDosyaSil(id){ if (!confirm('Bu kayıt ve gelişmeleri silinsin mi?')) return; run(async () => { IH_ACIK = null; ihUygula(await call('rpIhDosyaSil', {id}), null); }); }
+
+/* Gelişme */
+function ihOlayModal(did, oid){
+  const o = oid ? IHD.dosyalar.find(x => x.id === did).olaylar.find(x => x.id === oid) : {tarih:TODAY_ISO, saat:'', tur:'durusma', aciklama:'', hatirlat:'', belgeVar:false};
+  modal(oid ? 'Gelişmeyi düzenle' : 'Gelişme / tarih ekle', `<div class="f">
+    <div class="fld"><label>Tür</label><select id="io_t">${Object.entries(IHD.olayTur).map(([k,t])=>`<option value="${k}" ${o.tur===k?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+    <div class="f2"><div class="fld"><label>Tarih</label><input type="date" id="io_d" value="${o.tarih}"></div>
+      <div class="fld"><label>Saat (isteğe bağlı)</label><input type="time" id="io_s" value="${o.saat||''}"></div></div>
+    <div class="fld"><label>Açıklama</label><textarea id="io_a" placeholder="ör. Bilirkişi raporuna itiraz süresi, 2. oturum">${esc(o.aciklama||'')}</textarea></div>
+    <div class="fld"><label>Hatırlatma (kaç gün önce)</label><input id="io_h" inputmode="numeric" value="${o.hatirlat||''}" placeholder="Boş: duruşma, son tarih ve toplantıda ${IHD.hatirlatGun} gün önce">
+      <div class="hint">Duruşma, son tarih ve toplantıda hatırlatma otomatik. Diğer türlerde gün yazarsanız onlar için de mail gider. 0 yazarsanız yalnızca günü sabahı gider.</div></div>
+    <div class="fld"><label>Belge (PDF ya da fotoğraf)</label><input type="file" id="io_b" accept="application/pdf,image/*"><div class="hint">${o.belgeVar?'Kayıtlı belge var; yeni dosya seçerseniz değiştirilir.':'En fazla 8 MB.'}</div></div>
+    <button class="btn p block" onclick="ihOlayKaydet('${did}','${oid||''}')">Kaydet</button>
+    ${oid ? `<button class="btn bad block" onclick="ihOlaySil('${oid}')">Sil</button>` : ''}
+    <button class="btn ghost block" onclick="ihDetay('${did}')">Geri</button>
+  </div>`);
+}
+function ihOlayKaydet(did, oid){
+  const g = x => document.getElementById(x), f = g('io_b').files[0];
+  run(async () => {
+    const olay = {id: oid, dosyaId: did, tur: g('io_t').value, tarih: g('io_d').value, saat: g('io_s').value, aciklama: g('io_a').value, hatirlat: g('io_h').value.trim()};
+    if (f){ olay.belge = await icDosyaOku(f); if (olay.belge.veri.length * 0.75 > 8 * 1024 * 1024) throw new Error('Belge 8 MB\'tan büyük.'); }
+    ihUygula(await call('rpIhOlay', {olay}));
+  });
+}
+function ihOlaySil(id){ if (!confirm('Bu gelişme ve belgesi silinsin mi?')) return; run(async () => ihUygula(await call('rpIhOlaySil', {id}))); }
+
+/* Gider */
+function ihGiderModal(did, gid){
+  const x = gid ? IHD.dosyalar.find(d => d.id === did).giderler.find(g => g.id === gid) : {tarih:TODAY_ISO, kalem:'', aciklama:'', tutar:'', belgeVar:false};
+  modal(gid ? 'Gideri düzenle' : 'Gider ekle', `<div class="f">
+    <div class="fld"><label>Kalem</label><input id="ig_k" list="ih_kal" value="${esc(x.kalem)}" placeholder="Listeden seçin ya da yeni kalem yazın">
+      <datalist id="ih_kal">${IHD.kalemler.map(k=>`<option value="${esc(k)}">`).join('')}</datalist><div class="hint">Listede olmayan kalemi yazmanız yeterli; sonraki kayıtlarda listede çıkar.</div></div>
+    <div class="f2"><div class="fld"><label>Ödeme tarihi</label><input type="date" id="ig_t" value="${x.tarih}"></div>
+      <div class="fld"><label>Tutar (TL)</label><input id="ig_u" inputmode="decimal" value="${x.tutar?tl(x.tutar):''}"></div></div>
+    <div class="fld"><label>Açıklama</label><input id="ig_a" value="${esc(x.aciklama||'')}"></div>
+    <div class="fld"><label>Dekont / makbuz</label><input type="file" id="ig_b" accept="application/pdf,image/*"><div class="hint">${x.belgeVar?'Kayıtlı dekont var; yeni dosya seçerseniz değiştirilir.':'İsteğe bağlı, en fazla 8 MB.'}</div></div>
+    <button class="btn p block" onclick="ihGiderKaydet('${did}','${gid||''}')">Kaydet</button>
+    ${gid ? `<button class="btn bad block" onclick="ihGiderSil('${gid}')">Sil</button>` : ''}
+    <button class="btn ghost block" onclick="ihDetay('${did}')">Geri</button>
+  </div>`);
+}
+function ihGiderKaydet(did, gid){
+  const g = x => document.getElementById(x), f = g('ig_b').files[0];
+  run(async () => {
+    const gider = {id: gid, dosyaId: did, kalem: g('ig_k').value, tarih: g('ig_t').value, tutar: prSayi(g('ig_u').value), aciklama: g('ig_a').value};
+    if (f){ gider.belge = await icDosyaOku(f); if (gider.belge.veri.length * 0.75 > 8 * 1024 * 1024) throw new Error('Dekont 8 MB\'tan büyük.'); }
+    ihUygula(await call('rpIhGider', {gider}));
+  });
+}
+function ihGiderSil(id){ if (!confirm('Bu gider silinsin mi?')) return; run(async () => ihUygula(await call('rpIhGiderSil', {id}))); }
+function ihBelge(id){ run(async () => { const j = await call('rpIhBelge', {id}); icIndir(j.dosya); }); }
+function ihExcel(){ run(async () => { const j = await call('rpIhExcel', {}); icIndir(j.dosya, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }); }
 
 /* ---------- Başlangıç ---------- */
 async function boot(){
