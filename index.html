@@ -237,7 +237,7 @@ svg.i{width:18px;height:18px;flex:none}
 .ptg td.c.fut{opacity:.45}
 .ptg td.c.yok{background:repeating-linear-gradient(135deg,#f6f7f8 0 4px,#fff 4px 8px);color:transparent}
 .ptg td.c.man::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:currentColor}
-.ptg td.c sup{position:absolute;bottom:1px;right:2px;font-size:8.5px;font-weight:800;color:#a5520a}
+.ptg td.c sup{position:absolute;bottom:1px;right:2px;font-size:8.5px;font-weight:800;color:#a5520a}.ptg td.c sup.eksi{color:#c0392b}
 .ptg td.c.nt::before{content:"";position:absolute;top:0;left:0;border-top:7px solid #e9b949;border-right:7px solid transparent}
 .ptg td.s{background:#fafbfc;font-variant-numeric:tabular-nums;font-weight:650;min-width:38px;padding:0 4px}
 .ptg td.s.z{color:#c3cad1;font-weight:500}
@@ -1059,7 +1059,7 @@ const PTK = {
   'D': ['Devamsız',                '#b3261e','#ffffff']
 };
 const PT_SEC_KOD = ['Ç','HT','HÇ','RT','RÇ','R','Mİ','Üİ','D'];   // Yİ elle seçilmez
-const PT_OZ = [['cal','Çalışılan'],['HT','HT'],['Yİ','Yİ'],['RT','RT'],['RÇ','RÇ'],['HÇ','HÇ'],['R','R'],['Mİ','Mİ'],['Üİ','Üİ'],['D','D'],['eks','Eksik gün'],['fm','F. mesai']];
+const PT_OZ = [['cal','Çalışılan'],['HT','HT'],['Yİ','Yİ'],['RT','RT'],['RÇ','RÇ'],['HÇ','HÇ'],['R','R'],['Mİ','Mİ'],['Üİ','Üİ'],['D','D'],['eks','Eksik gün'],['fm','Mesai']];
 let PTY = null, PTY_YUK = false;                 // yetki: null = sorulmadı, false = modül yok
 let PTD = null, PTX = {}, PT_AY = TODAY_ISO.slice(0,7), PT_F = {birim:'TÜMÜ', q:''}, PT_SEC = null, PT_KAYDIR = '';
 
@@ -1068,6 +1068,8 @@ const ptAyAd = ay => { const [y,m] = ay.split('-').map(Number); return `${AYLAR_
 const ptAyKay = (ay, n) => { const [y,m] = ay.split('-').map(Number); const d = new Date(y, m-1+n, 1); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; };
 const ptGunler = ay => { const [y,m] = ay.split('-').map(Number), n = new Date(y, m, 0).getDate(); return Array.from({length:n}, (_,i) => `${ay}-${pad(i+1)}`); };
 const ptMesaiTxt = n => (Math.round(n*2)/2).toLocaleString('tr-TR');
+const ptMs = n => (n > 0 ? '+' : '−') + ptMesaiTxt(Math.abs(n));            // +2 / −1,5
+let PT_MS_ISARET = 1;
 
 function ptYetkiAl(){
   PTY_YUK = true;
@@ -1139,7 +1141,7 @@ function viewPuantaj(){
   const birimler = BIRIMLER.filter(b => d.kisiler.some(p => p.birim === b));
   const head = `<tr><th class="nm">Personel</th>${gunler.map(t => { const g = P(t).getDay(), tt = d.tatiller[t];
       return `<th class="${t===d.bugun?'bg':tt?'tt':''}" ${tt?`title="${esc(tt[0])}${tt[1]?' (yarım gün)':''}"`:''}>${+t.slice(8)}<small>${GUN_K[g]}</small></th>`; }).join('')}
-      ${PT_OZ.map(([k,t]) => `<th class="s" title="${k==='cal'?'Ç + HÇ + RÇ':k==='eks'?'R + Üİ + D':k==='fm'?'Fazla mesai (saat)':PTK[k][0]}">${t}</th>`).join('')}</tr>`;
+      ${PT_OZ.map(([k,t]) => `<th class="s" title="${k==='cal'?'Ç + HÇ + RÇ':k==='eks'?'R + Üİ + D':k==='fm'?'Mesai, net saat (eksi = eksik mesai)':PTK[k][0]}">${t}</th>`).join('')}</tr>`;
   let grp = null;
   const rows = list.map(p => {
     const o = ptOzet(p);
@@ -1150,8 +1152,8 @@ function viewPuantaj(){
         const g = ptKod(p, t);
         if (g.yok) return `<td class="c yok"></td>`;
         const c = PTK[g.kod], fm = g.kayit && +g.kayit.mesai;
-        return `<td class="c${w?' w':''}${g.man?' man':''}${g.kayit&&g.kayit.not?' nt':''}${t>d.bugun?' fut':''}" style="background:${c[1]};color:${c[2]}" onclick="ptHucre('${p.id}','${t}')" title="${esc(fmt(t))} · ${esc(c[0])}${g.man?' (elle)':''}${fm?' · +'+ptMesaiTxt(fm)+' sa mesai':''}${g.kayit&&g.kayit.not?' · '+esc(g.kayit.not):''}">${g.kod}${fm?`<sup>+${ptMesaiTxt(fm)}</sup>`:''}</td>`;
-      }).join('')}${PT_OZ.map(([k]) => { const v = o[k]; return `<td class="s${v?'':' z'}">${k==='fm'?ptMesaiTxt(v):v}</td>`; }).join('')}</tr>`;
+        return `<td class="c${w?' w':''}${g.man?' man':''}${g.kayit&&g.kayit.not?' nt':''}${t>d.bugun?' fut':''}" style="background:${c[1]};color:${c[2]}" onclick="ptHucre('${p.id}','${t}')" title="${esc(fmt(t))} · ${esc(c[0])}${g.man?' (elle)':''}${fm?' · '+ptMs(fm)+' sa mesai':''}${g.kayit&&g.kayit.not?' · '+esc(g.kayit.not):''}">${g.kod}${fm?`<sup${fm<0?' class="eksi"':''}>${ptMs(fm)}</sup>`:''}</td>`;
+      }).join('')}${PT_OZ.map(([k]) => { const v = o[k]; return `<td class="s${v?'':' z'}">${k==='fm'?(v?ptMs(v):0):v}</td>`; }).join('')}</tr>`;
   }).join('');
   const benimVar = d.kisiler.some(p => p.id === d.me);
   return `<div class="row"><div><h1>Puantaj</h1>
@@ -1169,7 +1171,7 @@ function viewPuantaj(){
       <input class="search" id="ptq" placeholder="İsim ara..." value="${esc(PT_F.q)}" oninput="PT_F.q=this.value;ptAraYenile()"></div>` : ''}
     ${list.length ? `<div class="ptwrap" id="ptwrap"><table class="ptg"><thead>${head}</thead><tbody>${rows}</tbody></table></div>` : '<div class="card empty">Bu ay için gösterilecek personel yok.</div>'}
     <div class="ptleg">${Object.keys(PTK).map(k => `<span>${ptChip(k)} ${PTK[k][0]}</span>`).join('')}</div>
-    <p class="small muted">Sağ üstte nokta: elle işaretlenmiş gün · sarı köşe: not var · <sup style="color:#a5520a;font-weight:800">+2</sup> fazla mesai saati · Eksik gün = R + Üİ + D (SGK bildirimi için muhasebe kontrol eder).</p>`;
+    <p class="small muted">Sağ üstte nokta: elle işaretlenmiş gün · sarı köşe: not var · <sup style="color:#a5520a;font-weight:800">+2</sup> fazla mesai · <sup style="color:#c0392b;font-weight:800">−2</sup> eksik mesai (erken çıkış) · Eksik gün = R + Üİ + D (SGK bildirimi için muhasebe kontrol eder).</p>`;
 }
 function ptAraYenile(){
   const pos = document.activeElement && document.activeElement.selectionStart;
@@ -1186,7 +1188,7 @@ function ptTakvim(p){
   return `<div class="row" style="margin-bottom:10px"><div><b>${esc(p.ad)}</b><div class="small muted">${esc(p.gorev)} · ${esc(p.birim)} · Haftalık izin: ${htAd(p.haftaTatili)}</div></div></div>
     <div class="ptcal">${['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(g => `<div class="h">${g}</div>`).join('')}
       ${'<div></div>'.repeat(ilk)}${gunler.map(t => { const g = ptKod(p, t), fm = g.kayit && +g.kayit.mesai;
-        return `<div class="d${t===PTD.bugun?' bugun':''}${t>PTD.bugun?' fut':''}" title="${g.kod?esc(PTK[g.kod][0]):''}${g.kayit&&g.kayit.not?' · '+esc(g.kayit.not):''}"><span class="n">${+t.slice(8)}</span>${g.yok?'<span class="muted small">—</span>':ptChip(g.kod)}${fm?`<small>+${ptMesaiTxt(fm)} sa</small>`:''}</div>`; }).join('')}
+        return `<div class="d${t===PTD.bugun?' bugun':''}${t>PTD.bugun?' fut':''}" title="${g.kod?esc(PTK[g.kod][0]):''}${g.kayit&&g.kayit.not?' · '+esc(g.kayit.not):''}"><span class="n">${+t.slice(8)}</span>${g.yok?'<span class="muted small">—</span>':ptChip(g.kod)}${fm?`<small${fm<0?' style="color:#c0392b"':''}>${ptMs(fm)} sa</small>`:''}</div>`; }).join('')}
     </div>
     <div class="ptsum">
       <div><b class="num">${o.cal}</b><span>Çalışılan gün</span></div>
@@ -1194,7 +1196,7 @@ function ptTakvim(p){
       <div><b class="num">${o['Yİ']}</b><span>Yıllık izin</span></div>
       <div><b class="num">${o['R'] + o['Mİ']}</b><span>Rapor / mazeret</span></div>
       <div><b class="num">${o['Üİ'] + o['D']}</b><span>Ücretsiz / devamsız</span></div>
-      <div><b class="num">${ptMesaiTxt(o.fm)}</b><span>Fazla mesai (sa)</span></div>
+      <div><b class="num">${o.fm ? ptMs(o.fm) : '0'}</b><span>Mesai (net saat)</span></div>
     </div>
     <div class="ptleg">${Object.keys(PTK).filter(k => gunler.some(t => ptKod(p,t).kod === k)).map(k => `<span>${ptChip(k)} ${PTK[k][0]}</span>`).join('')}</div>
     ${PTD.bugun.slice(0,7) === PTD.ay ? '<p class="small muted">Bugünden sonraki günler planlanan duruma göre gösterilir.</p>' : ''}`;
@@ -1213,7 +1215,7 @@ function ptHucre(pid, t){
     ${k ? `<p class="small muted" style="margin:0 0 10px">Son işaretleyen: ${esc(k.giren)} · ${esc(k.zaman)}</p>` : ''}`;
   if (!p.yazabilir || PTD.kilit){
     modal(baslik, `${bilgi}<div class="row" style="margin-bottom:10px">${ptChip(g.kod)} <b>${g.kod ? esc(PTK[g.kod][0]) : 'Kayıt yok'}</b>${g.oto?' <span class="chip n">otomatik</span>':''}</div>
-      ${k && +k.mesai ? `<p>Fazla mesai: <b>${ptMesaiTxt(+k.mesai)} saat</b></p>` : ''}${k && k.not ? `<p>Not: ${esc(k.not)}</p>` : ''}
+      ${k && +k.mesai ? `<p>${+k.mesai > 0 ? 'Fazla' : 'Eksik'} mesai: <b>${ptMs(+k.mesai)} saat</b></p>` : ''}${k && k.not ? `<p>Not: ${esc(k.not)}</p>` : ''}
       ${PTD.kilit ? '<p class="small muted">Ay kapatıldığı için değiştirilemez.</p>' : ''}
       <button class="btn block" onclick="closeModal()">Kapat</button>`);
     return;
@@ -1225,13 +1227,21 @@ function ptHucre(pid, t){
     ${g.izin ? '<div class="note w" style="margin-bottom:10px">Bu gün onaylı yıllık izin içinde. Başka bir kod seçerseniz izin bakiyesi değişmez; gerekirse izni İzin ekranından iptal edin.</div>' : ''}
     <div class="ptsec" id="ptsec">${PT_SEC_KOD.map(c => `<button type="button" data-k="${c}" class="${PT_SEC===c?'on':''}" style="background:${PTK[c][1]};color:${PTK[c][2]}" onclick="ptSec('${c}')"><b>${c}</b>${PTK[c][0]}</button>`).join('')}</div>
     <div class="f2" style="margin-bottom:12px">
-      <div class="fld"><label>Fazla mesai (saat)</label><input id="ptm" type="number" inputmode="decimal" min="0" max="16" step="0.5" value="${k && +k.mesai ? +k.mesai : ''}" placeholder="0"></div>
+      <div class="fld"><label>Mesai (saat)</label>
+        <div class="seg ptms" style="margin-bottom:6px">${[[1,'+ Fazla mesai'],[-1,'− Eksik mesai']].map(([v,t]) => `<button type="button" data-v="${v}" class="${(PT_MS_ISARET = k && +k.mesai < 0 ? -1 : 1) === v ? 'on' : ''}" onclick="ptMsSec(${v})">${t}</button>`).join('')}</div>
+        <input id="ptm" type="number" inputmode="decimal" min="0" max="16" step="0.5" value="${k && +k.mesai ? Math.abs(+k.mesai) : ''}" placeholder="0">
+        <div class="hint" id="ptmh">${k && +k.mesai < 0 ? 'Erken çıkış / eksik çalışılan saat' : 'Normal mesainin üstünde çalışılan saat'}</div></div>
       <div class="fld"><label>Bitiş günü</label><select id="ptb">${kalan.map(x => `<option value="${x}">${fmt(x)} ${GUNLER[P(x).getDay()]}</option>`).join('')}</select><div class="hint">Birden fazla gün için (ör. 3 günlük rapor)</div></div>
     </div>
     <div class="fld" style="margin-bottom:14px"><label>Not (isteğe bağlı)</label><input id="ptn" maxlength="200" value="${esc(k ? k.not : '')}" placeholder="ör. rapor no, mazeret nedeni"></div>
     <div class="row"><button class="btn p" style="flex:1" onclick="ptKaydet('${p.id}','${t}')">${ic('ok')} Kaydet</button>
       ${k ? `<button class="btn" onclick="ptKaydet('${p.id}','${t}',true)">Otomatiğe döndür</button>` : ''}</div>
     <p class="small muted" style="margin-bottom:0">Kod seçmezseniz gün otomatik kalır; yalnızca mesai ya da not kaydedilir.</p>`);
+}
+function ptMsSec(v){
+  PT_MS_ISARET = v;
+  document.querySelectorAll('.ptms button').forEach(b => b.classList.toggle('on', +b.dataset.v === v));
+  const h = document.getElementById('ptmh'); if (h) h.textContent = v < 0 ? 'Erken çıkış / eksik çalışılan saat' : 'Normal mesainin üstünde çalışılan saat';
 }
 function ptSec(c){
   PT_SEC = PT_SEC === c ? '' : c;
@@ -1241,7 +1251,7 @@ function ptKaydet(pid, t, sifirla){
   const bit = sifirla ? t : document.getElementById('ptb').value;
   const tarihler = ptGunler(PTD.ay).filter(x => x >= t && x <= bit);
   const data = sifirla ? {personelId:pid, tarihler, kod:'', mesai:0, not:''}
-    : {personelId:pid, tarihler, kod:PT_SEC || '', mesai:document.getElementById('ptm').value || 0, not:document.getElementById('ptn').value};
+    : {personelId:pid, tarihler, kod:PT_SEC || '', mesai:(Math.abs(prSayi(document.getElementById('ptm').value)) || 0) * PT_MS_ISARET, not:document.getElementById('ptn').value};
   if (!sifirla && !data.kod && !+data.mesai && !data.not.trim() && !PTX[pid+'_'+t]){ toast('Bir kod seçin ya da mesai/not girin.','warn'); return; }
   run(async () => { const j = await call('ptKaydet', data); ptUygula(j.pt); closeModal(); render(); toast(esc(j.mesaj),'ok'); });
 }
@@ -1390,7 +1400,7 @@ async function ptXlsx(X){
         x.border = kenar; x.alignment = {horizontal:'center', vertical:'middle'};
         if (g.yok){ x.value = '—'; x.font = {size:9, color:{argb:'FFB0B8C1'}}; x.fill = fill(GRAY); return; }
         x.value = g.kod; x.fill = fill(argb(PTK[g.kod][1])); x.font = {bold:true, size:10, color:{argb:argb(PTK[g.kod][2])}};
-        if (k && (k.not || +k.mesai)) x.note = {texts:[{text:[k.not, +k.mesai ? '+' + ptMesaiTxt(+k.mesai) + ' sa fazla mesai' : ''].filter(Boolean).join(' · ')}]};
+        if (k && (k.not || +k.mesai)) x.note = {texts:[{text:[k.not, +k.mesai ? ptMs(+k.mesai) + ' sa ' + (+k.mesai > 0 ? 'fazla' : 'eksik') + ' mesai' : ''].filter(Boolean).join(' · ')}]};
         if (k && k.not) notlar.push(p.ad.split(' ')[0] + ': ' + k.not);
       });
       const an = r.getCell(son); an.value = notlar.join(' · '); an.font = {size:8.5, color:{argb:'FF3D4A57'}}; an.alignment = {vertical:'middle', wrapText:true};
@@ -1415,7 +1425,7 @@ async function ptXlsx(X){
         return {formula: kodlar.map(k => `COUNTIF(${kol}${ilk}:${kol}${sonG},"${k}")`).join('+'), result: kodlar.reduce((t, k) => t + o[k], 0)};
       }, oi === 0);
     });
-    ozSatir.fm = ozRow('FAZLA MESAİ (SAAT)', p => { const v = ptOzet(p).fm; return v; });
+    ozSatir.fm = ozRow('MESAİ (NET SAAT)', p => { const v = ptOzet(p).fm; return v; });
     ws.getRow(ozSatir.fm).eachCell(c => { if (typeof c.value === 'number') c.numFmt = MESAI_FMT; });
     ozSatir.kalan = ozRow('KALAN YILLIK İZİN (BUGÜN)', p => ptKalan(p));
     kisi.forEach((p, i) => ref[p.id] = {ws: ws.name, kol: ws.getColumn(3 + i).letter, satir: ozSatir});
@@ -1460,10 +1470,10 @@ async function ptXlsx(X){
   yazdir(oz, '4:4', true);
 
   /* --- Fazla mesai cetveli --- */
-  const mk = list.filter(p => ptOzet(p).fm > 0);
+  const mk = list.filter(p => ptGunler(PTD.ay).some(t => { const k = PTX[p.id + '_' + t]; return k && +k.mesai; }));
   const ms = wb.addWorksheet('FAZLA MESAİ', {properties:{tabColor:{argb:'FFA5520A'}}, views:[{state:'frozen', xSplit:2, ySplit:4, showGridLines:false}]});
   const mSon = 2 + Math.max(mk.length, 1) + 1;
-  baslik(ms, mSon, `FAZLA MESAİ CETVELİ (SAAT) · ${ayAd}`);
+  baslik(ms, mSon, `MESAİ CETVELİ (SAAT · eksi = eksik mesai) · ${ayAd}`);
   ms.getColumn(1).width = 12; ms.getColumn(2).width = 11; for (let c = 3; c < mSon; c++) ms.getColumn(c).width = 13; ms.getColumn(mSon).width = 30;
   const mh = ms.getRow(4); mh.height = 34;
   ['TARİH','GÜN', ...(mk.length ? mk.map(p => p.ad.toLocaleUpperCase('tr')) : ['—']), 'AÇIKLAMA'].forEach((t, i) => { const x = mh.getCell(1 + i); x.value = t; x.fill = fill(NAVY); x.border = kenar;
@@ -1472,7 +1482,7 @@ async function ptXlsx(X){
     const r = ms.getRow(5 + gi), notlar = [];
     r.getCell(1).value = dt(t); r.getCell(1).numFmt = 'dd.mm.yyyy'; r.getCell(2).value = GUNLER[P(t).getDay()];
     mk.forEach((p, i) => { const k = PTX[p.id + '_' + t], v = k && +k.mesai; const x = r.getCell(3 + i);
-      if (v){ x.value = v; x.numFmt = '0.0'; x.font = {bold:true, color:{argb:'FFA5520A'}}; if (k.not) notlar.push(p.ad.split(' ')[0] + ': ' + k.not); } });
+      if (v){ x.value = v; x.numFmt = '+0.0;-0.0'; x.font = {bold:true, color:{argb: v < 0 ? 'FFC0392B' : 'FFA5520A'}}; if (k.not) notlar.push(p.ad.split(' ')[0] + ': ' + k.not); } });
     r.getCell(mSon).value = notlar.join(' · ');
     for (let c = 1; c <= mSon; c++){ const x = r.getCell(c); x.border = kenar; x.fill = fill(gi % 2 ? GRAY : 'FFFFFFFF');
       if (c < mSon) x.alignment = {horizontal:'center', vertical:'middle'}; else { x.font = {size:8.5}; x.alignment = {vertical:'middle', wrapText:true}; } }
@@ -1483,7 +1493,7 @@ async function ptXlsx(X){
   mk.forEach((p, i) => { const L = ms.getColumn(3 + i).letter; mt.getCell(3 + i).value = {formula:`SUM(${L}5:${L}${4 + gunler.length})`, result: ptOzet(p).fm}; mt.getCell(3 + i).numFmt = '0.0'; });
   for (let c = 1; c <= mSon; c++){ const x = mt.getCell(c); x.fill = fill(NAVY); x.border = kenar; x.font = {bold:true, color:{argb:'FFFFFFFF'}}; x.alignment = {horizontal:'center', vertical:'middle'}; }
   mt.height = 20;
-  if (!mk.length){ const r = ms.getRow(mt.number + 2); ms.mergeCells(r.number, 1, r.number, mSon); r.getCell(1).value = 'Bu ay fazla mesai girilmemiş.'; r.getCell(1).font = {italic:true, color:{argb:'FF6C7884'}}; }
+  if (!mk.length){ const r = ms.getRow(mt.number + 2); ms.mergeCells(r.number, 1, r.number, mSon); r.getCell(1).value = 'Bu ay fazla / eksik mesai girilmemiş.'; r.getCell(1).font = {italic:true, color:{argb:'FF6C7884'}}; }
   altBilgi(ms, mt.number + 3, mSon);
   yazdir(ms, '4:4');
 
@@ -1523,7 +1533,7 @@ function ptKalan(p){
 /* Düz tablo (CSV) — Excel kütüphanesi yüklenemezse */
 function ptCsv(){
   const gunler = ptGunler(PTD.ay), list = ptGorunen();
-  const head = ['Ad Soyad','Birim','Görev', ...gunler.map(t => +t.slice(8)), 'Çalışılan','HT','Yİ','RT','RÇ','HÇ','R','Mİ','Üİ','D','Eksik gün','Fazla mesai (sa)','Notlar'];
+  const head = ['Ad Soyad','Birim','Görev', ...gunler.map(t => +t.slice(8)), 'Çalışılan','HT','Yİ','RT','RÇ','HÇ','R','Mİ','Üİ','D','Eksik gün','Mesai (net sa)','Notlar'];
   const rows = list.map(p => {
     const o = ptOzet(p);
     const notlar = gunler.map(t => { const k = PTX[p.id+'_'+t]; return k && k.not ? `${+t.slice(8)}: ${k.not}` : ''; }).filter(Boolean).join(' | ');
@@ -1549,11 +1559,11 @@ function ptYazdir(){
         <tr><th>Görevi</th><td>${esc(p.gorev)}</td><th>Haftalık izin</th><td>${htAd(p.haftaTatili)}</td></tr></table>
       <table class="gt"><thead><tr><th style="width:70px">Tarih</th><th style="width:70px">Gün</th><th style="width:44px">Kod</th><th>Durum</th><th style="width:60px">F. mesai</th><th>Not</th></tr></thead><tbody>
         ${gunler.map(t => { const g = ptKod(p, t), k = g.kayit;
-          return `<tr><td>${fmt(t)}</td><td>${GUNLER[P(t).getDay()]}</td><td class="k">${g.yok ? '—' : g.kod}</td><td>${g.yok ? 'Kadro dışı' : PTK[g.kod][0]}</td><td>${k && +k.mesai ? ptMesaiTxt(+k.mesai)+' sa' : ''}</td><td>${k && k.not ? esc(k.not) : ''}</td></tr>`; }).join('')}
+          return `<tr><td>${fmt(t)}</td><td>${GUNLER[P(t).getDay()]}</td><td class="k">${g.yok ? '—' : g.kod}</td><td>${g.yok ? 'Kadro dışı' : PTK[g.kod][0]}</td><td>${k && +k.mesai ? ptMs(+k.mesai)+' sa' : ''}</td><td>${k && k.not ? esc(k.not) : ''}</td></tr>`; }).join('')}
       </tbody></table>
       <div class="ozet">
         <div><b>${o.cal}</b>Çalışılan gün</div><div><b>${o['HT']}</b>Hafta tatili</div><div><b>${o['Yİ']}</b>Yıllık izin</div>
-        <div><b>${o['RT'] + o['RÇ']}</b>Resmi tatil (çalışılan ${o['RÇ']})</div><div><b>${o.eks}</b>Eksik gün (R/Üİ/D)</div><div><b>${ptMesaiTxt(o.fm)}</b>Fazla mesai (sa)</div>
+        <div><b>${o['RT'] + o['RÇ']}</b>Resmi tatil (çalışılan ${o['RÇ']})</div><div><b>${o.eks}</b>Eksik gün (R/Üİ/D)</div><div><b>${o.fm ? ptMs(o.fm) : '0'}</b>Mesai (net sa)</div>
       </div>
       <div class="sig">
         <div><b>Personel</b>${esc(p.ad)}<br><span style="font-size:8pt">Yukarıdaki çalışma kayıtlarının doğru olduğunu kabul ederim.</span><br>Tarih: ____/____/______<br>İmza:</div>
