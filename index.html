@@ -1067,7 +1067,7 @@ const ptChip = k => k ? `<span class="ptk" style="background:${PTK[k][1]};color:
 const ptAyAd = ay => { const [y,m] = ay.split('-').map(Number); return `${AYLAR_U[m-1]} ${y}`; };
 const ptAyKay = (ay, n) => { const [y,m] = ay.split('-').map(Number); const d = new Date(y, m-1+n, 1); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; };
 const ptGunler = ay => { const [y,m] = ay.split('-').map(Number), n = new Date(y, m, 0).getDate(); return Array.from({length:n}, (_,i) => `${ay}-${pad(i+1)}`); };
-const ptMesaiTxt = n => (Math.round(n*2)/2).toLocaleString('tr-TR');
+const ptMesaiTxt = n => (Math.round(n*4)/4).toLocaleString('tr-TR', {maximumFractionDigits:2});   // çeyrek saat: 0,25 · 0,5 · 0,75
 const ptMs = n => (n > 0 ? '+' : '−') + ptMesaiTxt(Math.abs(n));            // +2 / −1,5
 let PT_MS_ISARET = 1;
 
@@ -1229,7 +1229,8 @@ function ptHucre(pid, t){
     <div class="f2" style="margin-bottom:12px">
       <div class="fld"><label>Mesai (saat)</label>
         <div class="seg ptms" style="margin-bottom:6px">${[[1,'+ Fazla mesai'],[-1,'− Eksik mesai']].map(([v,t]) => `<button type="button" data-v="${v}" class="${(PT_MS_ISARET = k && +k.mesai < 0 ? -1 : 1) === v ? 'on' : ''}" onclick="ptMsSec(${v})">${t}</button>`).join('')}</div>
-        <input id="ptm" type="number" inputmode="decimal" min="0" max="16" step="0.5" value="${k && +k.mesai ? Math.abs(+k.mesai) : ''}" placeholder="0">
+        <input id="ptm" type="number" inputmode="decimal" min="0" max="16" step="0.25" value="${k && +k.mesai ? Math.abs(+k.mesai) : ''}" placeholder="0">
+        <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${[0.25,0.5,0.75,1,1.5,2].map(v => `<button type="button" class="btn ghost sm" onclick="document.getElementById('ptm').value=${v}">${ptMesaiTxt(v)}</button>`).join('')}</div>
         <div class="hint" id="ptmh">${k && +k.mesai < 0 ? 'Erken çıkış / eksik çalışılan saat' : 'Normal mesainin üstünde çalışılan saat'}</div></div>
       <div class="fld"><label>Bitiş günü</label><select id="ptb">${kalan.map(x => `<option value="${x}">${fmt(x)} ${GUNLER[P(x).getDay()]}</option>`).join('')}</select><div class="hint">Birden fazla gün için (ör. 3 günlük rapor)</div></div>
     </div>
@@ -1365,7 +1366,7 @@ async function ptXlsx(X){
     ['RAPORLU (R)', ['R']], ['MAZERET İZNİ (Mİ)', ['Mİ']], ['ÜCRETSİZ İZİN (Üİ)', ['Üİ']], ['DEVAMSIZ (D)', ['D']],
     ['EKSİK GÜN (R+Üİ+D)', ['R','Üİ','D']]
   ];
-  const MESAI_FMT = '0.0;-0.0;"–"';
+  const MESAI_FMT = '0.00;-0.00;"–"';
   const oz = wb.addWorksheet('ÖZET', {properties:{tabColor:{argb:'FF1D7A46'}}, views:[{state:'frozen', xSplit:2, ySplit:4, showGridLines:false}]});
   const ref = {};   // personel → {sayfa, sütun, satırlar} (özet sayfası formülleri için)
   const birimler = BIRIMLER.filter(b => list.some(p => p.birim === b));
@@ -1482,7 +1483,7 @@ async function ptXlsx(X){
     const r = ms.getRow(5 + gi), notlar = [];
     r.getCell(1).value = dt(t); r.getCell(1).numFmt = 'dd.mm.yyyy'; r.getCell(2).value = GUNLER[P(t).getDay()];
     mk.forEach((p, i) => { const k = PTX[p.id + '_' + t], v = k && +k.mesai; const x = r.getCell(3 + i);
-      if (v){ x.value = v; x.numFmt = '+0.0;-0.0'; x.font = {bold:true, color:{argb: v < 0 ? 'FFC0392B' : 'FFA5520A'}}; if (k.not) notlar.push(p.ad.split(' ')[0] + ': ' + k.not); } });
+      if (v){ x.value = v; x.numFmt = '+0.00;-0.00'; x.font = {bold:true, color:{argb: v < 0 ? 'FFC0392B' : 'FFA5520A'}}; if (k.not) notlar.push(p.ad.split(' ')[0] + ': ' + k.not); } });
     r.getCell(mSon).value = notlar.join(' · ');
     for (let c = 1; c <= mSon; c++){ const x = r.getCell(c); x.border = kenar; x.fill = fill(gi % 2 ? GRAY : 'FFFFFFFF');
       if (c < mSon) x.alignment = {horizontal:'center', vertical:'middle'}; else { x.font = {size:8.5}; x.alignment = {vertical:'middle', wrapText:true}; } }
@@ -1490,7 +1491,7 @@ async function ptXlsx(X){
   });
   const mt = ms.getRow(5 + gunler.length); ms.mergeCells(mt.number, 1, mt.number, 2);
   mt.getCell(1).value = 'TOPLAM (SAAT)';
-  mk.forEach((p, i) => { const L = ms.getColumn(3 + i).letter; mt.getCell(3 + i).value = {formula:`SUM(${L}5:${L}${4 + gunler.length})`, result: ptOzet(p).fm}; mt.getCell(3 + i).numFmt = '0.0'; });
+  mk.forEach((p, i) => { const L = ms.getColumn(3 + i).letter; mt.getCell(3 + i).value = {formula:`SUM(${L}5:${L}${4 + gunler.length})`, result: ptOzet(p).fm}; mt.getCell(3 + i).numFmt = '0.00'; });
   for (let c = 1; c <= mSon; c++){ const x = mt.getCell(c); x.fill = fill(NAVY); x.border = kenar; x.font = {bold:true, color:{argb:'FFFFFFFF'}}; x.alignment = {horizontal:'center', vertical:'middle'}; }
   mt.height = 20;
   if (!mk.length){ const r = ms.getRow(mt.number + 2); ms.mergeCells(r.number, 1, r.number, mSon); r.getCell(1).value = 'Bu ay fazla / eksik mesai girilmemiş.'; r.getCell(1).font = {italic:true, color:{argb:'FF6C7884'}}; }
@@ -1509,7 +1510,7 @@ async function ptXlsx(X){
   kayit.forEach((k, i) => {
     const r = ns.getRow(5 + i), p = ids[k.personelId];
     r.values = [dt(k.tarih), GUNLER[P(k.tarih).getDay()], p.ad, p.birim, k.kod || '', +k.mesai || '', k.not || '', `${k.giren || ''} · ${k.zaman || ''}`];
-    r.getCell(1).numFmt = 'dd.mm.yyyy'; if (+k.mesai) r.getCell(6).numFmt = '0.0';
+    r.getCell(1).numFmt = 'dd.mm.yyyy'; if (+k.mesai) r.getCell(6).numFmt = '0.00';
     for (let c = 1; c <= nk.length; c++){ const x = r.getCell(c); x.border = kenar; x.fill = fill(i % 2 ? GRAY : 'FFFFFFFF'); x.font = {size:9.5};
       x.alignment = {vertical:'middle', wrapText: c === 7, horizontal: [1,2,5,6].includes(c) ? 'center' : 'left'}; }
     if (k.kod && PTK[k.kod]){ const x = r.getCell(5); x.fill = fill(argb(PTK[k.kod][1])); x.font = {bold:true, size:10, color:{argb:argb(PTK[k.kod][2])}}; }
