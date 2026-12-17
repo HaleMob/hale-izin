@@ -1923,7 +1923,7 @@ function viewIcra(){
   const d = ICD, yaz = d.yetki === 'yaz';
   const acik = x => x.durum === 'aktif' || x.durum === 'sirada';
   const ayH = d.hareket.filter(h => h.ay === IC_AY);
-  const kesilen = ayH.reduce((s,h)=>s+(+h.kesinti||0),0), yatan = ayH.reduce((s,h)=>s+(+h.odeme||0),0);
+  const kesilen = ayH.reduce((s,h)=>s+(+h.kesinti||0),0), yatan = ayH.reduce((s,h)=>s+(+h.yatan||0),0), bekleyen = ayH.reduce((s,h)=>s+(h.odendi?0:(+h.odeme||0)),0);
   const kalan = d.dosyalar.filter(acik).reduce((s,x)=>s+(x.kalan||0),0);
   const q = IC_F.q.toLocaleLowerCase('tr');
   const dosyalar = d.dosyalar.filter(x => (IC_F.durum === 'tumu' || (IC_F.durum === 'acik' ? acik(x) : !acik(x))) && icKisi(x.personelId).ad.toLocaleLowerCase('tr').includes(q));
@@ -1940,7 +1940,7 @@ function viewIcra(){
     <div class="kpis">
       <div class="kpi"><div class="l">Açık dosya</div><div class="v num">${d.dosyalar.filter(acik).length}</div><div class="h">${new Set(d.dosyalar.filter(acik).map(x=>x.personelId)).size} personel</div></div>
       <div class="kpi"><div class="l">${ptAyAd(IC_AY)} kesilen</div><div class="v num" style="font-size:22px">${tl0(kesilen)}<small>TL</small></div><div class="h">${ayH.length} kayıt</div></div>
-      <div class="kpi"><div class="l">${ptAyAd(IC_AY)} yatırılan</div><div class="v num" style="font-size:22px">${tl0(yatan)}<small>TL</small></div><div class="h">${kesilen > yatan + 0.01 ? `<span style="color:var(--bad)">${tl(kesilen-yatan)} TL yatırılmadı</span>` : 'icra dairelerine'}</div></div>
+      <div class="kpi"><div class="l">${ptAyAd(IC_AY)} ödenen</div><div class="v num" style="font-size:22px">${tl0(yatan)}<small>TL</small></div><div class="h">${Math.max(kesilen, yatan + bekleyen) > yatan + 0.01 ? `<span style="color:var(--bad)">${tl(Math.max(kesilen, yatan + bekleyen) - yatan)} TL henüz ödenmedi</span>` : 'icra dairelerine'}</div></div>
       <div class="kpi"><div class="l">Kalan toplam borç</div><div class="v num" style="font-size:22px">${tl0(kalan)}<small>TL</small></div><div class="h">açık dosyalarda</div></div>
     </div>
     <div class="filters">
@@ -1979,13 +1979,15 @@ function icDosyaSatir(x, yaz){
       ${yaz ? `<button class="btn ghost sm" onclick="icDosyaModal('${x.id}')" aria-label="Düzenle">${ic('edit',16)}</button>` : ''}
     </div>
     <div class="row" style="margin:8px 0 0 36px;gap:8px">
-      <div class="small" style="flex:1">${h ? `<b>${ptAyAd(IC_AY)}:</b> kesilen ${tl(h.kesinti)} · yatırılan ${tl(h.odeme)}${h.odemeTarihi?' ('+fmt(h.odemeTarihi)+')':''}${+h.kesinti > +h.odeme + 0.01 ? ' <span class="chip bekliyor">yatırılmadı</span>' : ''} ${h.dekontVar?`<a href="javascript:icDekont('${h.id}')">dekont</a>`:'<span class="muted">dekont yok</span>'}`
+      <div class="small" style="flex:1">${h ? `<b>${ptAyAd(IC_AY)}:</b> kesilen ${tl(h.kesinti)} · ${h.odendi ? `ödenen ${tl(h.odeme)} (${fmt(h.odemeTarihi)}) <span class="chip onaylandi">Ödendi</span>` : `ödenecek ${tl(h.odeme || h.kesinti)} <span class="chip bekliyor">Ödenmedi</span>`}${h.odendi && +h.kesinti > +h.odeme + 0.01 ? ' <span class="chip flag">kesilenden az</span>' : ''} ${h.dekontVar?`<a href="javascript:icDekont('${h.id}')">dekont</a>`:'<span class="muted">dekont yok</span>'}`
         : `<span class="muted">${ptAyAd(IC_AY)} kaydı yok</span>`}</div>
+      ${yaz && h && !h.odendi && (+h.odeme || +h.kesinti) ? `<button class="btn sm p" onclick="icOdendi('${h.id}',true)">${ic('ok',16)} Ödendi</button>` : ''}
+      ${yaz && h && h.odendi ? `<button class="btn ghost sm" onclick="icOdendi('${h.id}',false)">Ödenmedi yap</button>` : ''}
       ${yaz && (x.durum === 'aktif' || h) ? `<button class="btn sm ${h?'':'p'}" onclick="icHareketModal('${x.id}')">${h ? 'Düzenle' : ptAyAd(IC_AY) + ' kaydı gir'}</button>` : ''}
       ${gecmis.length ? `<button class="btn ghost sm" onclick="IC_ACIK['${x.id}']=!IC_ACIK['${x.id}'];render()">${IC_ACIK[x.id]?'Geçmişi gizle':'Geçmiş ('+gecmis.length+')'}</button>` : ''}
     </div>
-    ${IC_ACIK[x.id] && gecmis.length ? `<div style="overflow-x:auto;margin:8px 0 0 36px"><table class="tbl" style="min-width:520px"><thead><tr><th>Ay</th><th class="r">Kesilen</th><th class="r">Yatırılan</th><th>Tarih</th><th>Dekont</th><th>Giren</th>${yaz?'<th></th>':''}</tr></thead><tbody>
-      ${gecmis.map(k => `<tr><td>${ptAyAd(k.ay)}</td><td class="r num">${tl(k.kesinti)}</td><td class="r num">${tl(k.odeme)}</td><td class="small">${k.odemeTarihi?fmt(k.odemeTarihi):'—'}</td>
+    ${IC_ACIK[x.id] && gecmis.length ? `<div style="overflow-x:auto;margin:8px 0 0 36px"><table class="tbl" style="min-width:520px"><thead><tr><th>Ay</th><th class="r">Kesilen</th><th class="r">Ödenecek / ödenen</th><th>Durum</th><th>Dekont</th><th>Giren</th>${yaz?'<th></th>':''}</tr></thead><tbody>
+      ${gecmis.map(k => `<tr><td>${ptAyAd(k.ay)}</td><td class="r num">${tl(k.kesinti)}</td><td class="r num">${tl(k.odeme)}</td><td class="small">${k.odendi ? `<span class="chip onaylandi">Ödendi</span> ${fmt(k.odemeTarihi)}` : (+k.odeme || +k.kesinti) ? `<span class="chip bekliyor">Ödenmedi</span>${yaz?` <a href="javascript:icOdendi('${k.id}',true)">ödendi yap</a>`:''}` : '—'}</td>
         <td>${k.dekontVar?`<a href="javascript:icDekont('${k.id}')">aç</a>`:'—'}</td><td class="small muted">${esc(k.giren||'')}</td>
         ${yaz?`<td><button class="btn ghost sm" onclick="IC_AY='${k.ay}';icHareketModal('${x.id}')">${ic('edit',14)}</button></td>`:''}</tr>`).join('')}
       <tr style="background:var(--navy-l)"><td><b>Toplam</b></td><td class="r num"><b>${tl(x.toplamKesinti)}</b></td><td class="r num"><b>${tl(x.toplamOdeme)}</b></td><td colspan="${yaz?4:3}"></td></tr>
@@ -2048,9 +2050,11 @@ function icHareketModal(dosyaId){
       <div class="fld"><label>Ay</label><input type="month" id="ih_ay" value="${IC_AY}" onchange="IC_AY=this.value;icHareketModal('${dosyaId}')"></div>
       <div class="f2">
         <div class="fld"><label>Maaştan kesilen (TL)</label><input id="ih_kes" inputmode="decimal" value="${h.kesinti?tl(h.kesinti):''}"></div>
-        <div class="fld"><label>İcra dairesine yatırılan (TL)</label><input id="ih_ode" inputmode="decimal" value="${h.odeme?tl(h.odeme):''}"></div>
+        <div class="fld"><label>İcra dairesine ödenecek (TL)</label><input id="ih_ode" inputmode="decimal" value="${h.odeme?tl(h.odeme):''}" placeholder="boşsa kesilen tutar"></div>
       </div>
-      <div class="fld"><label>Yatırma tarihi</label><input type="date" id="ih_tar" value="${h.odemeTarihi||''}"></div>
+      <label class="row" style="gap:8px;margin:2px 0 8px;cursor:pointer"><input type="checkbox" id="ih_odd" ${h.odendi?'checked':''} onchange="document.getElementById('ih_tarw').style.display=this.checked?'':'none'" style="width:20px;height:20px"> <b>Ödendi</b> <span class="small muted">(icra dairesine yatırıldı)</span></label>
+      <div class="fld" id="ih_tarw" style="${h.odendi?'':'display:none'}"><label>Ödeme tarihi</label><input type="date" id="ih_tar" value="${h.odemeTarihi||TODAY_ISO}"></div>
+      <div class="hint" style="margin:-4px 0 10px">Ödeme yapılmadıysa "Ödendi"yi işaretlemeyin; tutar "ödenmedi" olarak bekler, sonra karttaki "Ödendi" butonuyla işaretlersiniz.</div>
       <div class="fld"><label>Dekont (PDF ya da fotoğraf)</label><input type="file" id="ih_dek" accept="application/pdf,image/*">
         <div class="hint">${h.dekontVar ? 'Kayıtlı dekont var; yeni dosya seçerseniz değiştirilir.' : 'En fazla 5 MB. Telefonla çekilen fotoğraf küçültülerek yüklenir.'}</div></div>
       <div class="fld"><label>Not</label><input id="ih_not" value="${esc(h.not||'')}"></div>
@@ -2072,12 +2076,15 @@ function icDosyaOku(f){
 }
 async function icHareketKaydet(dosyaId){
   const g = k => document.getElementById(k), f = g('ih_dek').files[0];
-  const hareket = {dosyaId, ay:g('ih_ay').value, kesinti:prSayi(g('ih_kes').value), odeme:prSayi(g('ih_ode').value), odemeTarihi:g('ih_tar').value, not:g('ih_not').value};
-  if (hareket.odeme && !hareket.odemeTarihi){ toast('Yatırma tarihini girin.', 'warn'); return; }
+  const odendi = g('ih_odd').checked, kes = prSayi(g('ih_kes').value);
+  const hareket = {dosyaId, ay:g('ih_ay').value, kesinti:kes, odeme:prSayi(g('ih_ode').value) || (odendi ? kes : 0), odemeTarihi: odendi ? (g('ih_tar').value || TODAY_ISO) : '', not:g('ih_not').value};
   run(async () => {
     if (f){ hareket.dekont = await icDosyaOku(f); if (hareket.dekont.veri.length * 0.75 > 5 * 1024 * 1024) throw new Error('Dekont 5 MB\'tan büyük.'); }
     const j = await call('rpIcHareket', {hareket}); ICD = j.ic; IC_AY = hareket.ay; closeModal(); render(); toast(esc(j.mesaj), 'ok');
   });
+}
+function icOdendi(id, odendi){
+  run(async () => { const j = await call('rpIcOdendi', {id, odendi}); ICD = j.ic; render(); toast(esc(j.mesaj), 'ok'); });
 }
 function icHareketSil(id){
   if (!confirm('Bu ayın kaydı ve dekontu silinsin mi?')) return;
