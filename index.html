@@ -2100,7 +2100,7 @@ function icExcel(){ run(async () => { const j = await call('rpIcExcel', {ay: IC_
 
 /* ---------- AVANS TAKİBİ ---------- */
 let AVY = null, AVY_YUK = false;                 // 'yaz' | 'gor' | 'kendi' | false
-let AVD = null, AV_HATA = '', AV_AY = TODAY_ISO.slice(0,7), AV_F = {durum:'acik', q:''};
+let AVD = null, AV_HATA = '', AV_AY = TODAY_ISO.slice(0,7), AV_F = {durum:'acik', q:'', tur:'tumu'};
 
 function avYetkiAl(){
   AVY_YUK = true;
@@ -2113,7 +2113,9 @@ async function avYukle(){
   render();
 }
 const avKisi = id => (AVD.kisiler.find(p => p.id === id) || {ad:'?', birim:'', gorev:''});
-const avUygula = j => { AVD = j.av; render(); if (j.mesaj) toast(esc(j.mesaj), 'ok'); };
+const avUygula = j => { AVD = j.av; if (document.getElementById('ov')) closeModal(); render(); if (j.mesaj) toast(esc(j.mesaj), 'ok'); };
+const avTurAd = a => a.tur === 'ceza' ? 'ceza' : 'avans';
+const avTurUy = a => AV_F.tur === 'tumu' || (a.tur === 'ceza' ? 'ceza' : 'avans') === AV_F.tur;
 
 function viewAvans(){
   if (!AVD){
@@ -2122,100 +2124,125 @@ function viewAvans(){
     return `<h1>Avans</h1><p class="sub">Yükleniyor…</p>`;
   }
   const d = AVD, yaz = d.yetki === 'yaz';
-  if (d.yetki === 'kendi') return `<h1>Avanslarım</h1><p class="sub">Aldığınız avanslar ve maaşınızdan kesilecek taksitler.</p>
-    ${d.avanslar.length ? d.avanslar.slice().sort((a,b)=>String(b.tarih).localeCompare(String(a.tarih))).map(a => avKart(a, false, true)).join('') : '<div class="card empty">Kayıtlı avansınız yok.</div>'}`;
-  const ayT = []; d.avanslar.filter(a => a.durum === 'aktif' || a.taksitler.some(t => t.ay === AV_AY && t.kesildi)).forEach(a => a.taksitler.filter(t => t.ay === AV_AY).forEach(t => ayT.push({a, t})));
-  d.avanslar.filter(a => !a.taksit && a.durum === 'aktif' && String(a.tarih).slice(0,7) <= AV_AY && !a.taksitler.some(t => t.ay === AV_AY)).forEach(a => ayT.push({a, t:null}));
+  if (d.yetki === 'kendi'){ const cz = d.avanslar.some(a => a.tur === 'ceza');
+    return `<h1>${cz ? 'Avans ve cezalarım' : 'Avanslarım'}</h1><p class="sub">${cz ? 'Aldığınız avanslar, size bildirilen ücret kesme cezaları' : 'Aldığınız avanslar'} ve maaşınızdan kesilecek taksitler.</p>
+    ${d.avanslar.length ? d.avanslar.slice().sort((a,b)=>String(b.tarih).localeCompare(String(a.tarih))).map(a => avKart(a, false, true)).join('') : '<div class="card empty">Kayıtlı avansınız yok.</div>'}`; }
+  const ayT = []; d.avanslar.filter(a => avTurUy(a) && (a.durum === 'aktif' || a.taksitler.some(t => t.ay === AV_AY && t.kesildi))).forEach(a => a.taksitler.filter(t => t.ay === AV_AY).forEach(t => ayT.push({a, t})));
+  d.avanslar.filter(a => avTurUy(a) && !a.taksit && a.durum === 'aktif' && String(a.tarih).slice(0,7) <= AV_AY && !a.taksitler.some(t => t.ay === AV_AY)).forEach(a => ayT.push({a, t:null}));
   ayT.sort((x,y) => avKisi(x.a.personelId).ad.localeCompare(avKisi(y.a.personelId).ad,'tr'));
   const planlanan = ayT.reduce((s,x)=>s+(x.t?(x.t.kesildi?x.t.kesilen:x.t.tutar):0),0), isaretli = ayT.filter(x=>x.t&&x.t.kesildi), bekleyen = ayT.filter(x=>x.t&&!x.t.kesildi);
-  const acik = d.avanslar.filter(a => a.durum === 'aktif');
+  const acik = d.avanslar.filter(a => a.durum === 'aktif' && avTurUy(a));
+  const acikCeza = acik.filter(a => a.tur === 'ceza').length;
   const q = AV_F.q.toLocaleLowerCase('tr');
-  const liste = d.avanslar.filter(a => (AV_F.durum === 'tumu' || (AV_F.durum === 'acik' ? a.durum === 'aktif' : a.durum !== 'aktif')) && avKisi(a.personelId).ad.toLocaleLowerCase('tr').includes(q))
+  const liste = d.avanslar.filter(a => avTurUy(a) && (AV_F.durum === 'tumu' || (AV_F.durum === 'acik' ? a.durum === 'aktif' : a.durum !== 'aktif')) && avKisi(a.personelId).ad.toLocaleLowerCase('tr').includes(q))
     .sort((a,b) => avKisi(a.personelId).ad.localeCompare(avKisi(b.personelId).ad,'tr') || String(b.tarih).localeCompare(String(a.tarih)));
-  return `<div class="row"><div><h1>Avans takibi</h1>
-      <p class="sub">Verilen avanslar, maaştan kesilecek taksitler ve kalan bakiyeler.${yaz ? '' : ' Görüntüleme yetkiniz var; kayıtları muhasebe girer.'}</p></div></div>
+  return `<div class="row"><div><h1>Avans ve ceza takibi</h1>
+      <p class="sub">Verilen avanslar, ücret kesme cezaları, maaştan kesilecek taksitler ve kalan bakiyeler.${yaz ? '' : ' Görüntüleme yetkiniz var; kayıtları muhasebe girer.'}</p></div></div>
     <div class="ptbar"><div class="ptay"><button onclick="AV_AY=ptAyKay(AV_AY,-1);render()" aria-label="Önceki ay">‹</button><b>${ptAyAd(AV_AY)}</b><button onclick="AV_AY=ptAyKay(AV_AY,1);render()" aria-label="Sonraki ay">›</button></div>
+      <div class="seg">${[['tumu','Tümü'],['avans','Avans'],['ceza','Ceza']].map(([k,t]) => `<button class="${AV_F.tur===k?'on':''}" onclick="AV_F.tur='${k}';render()">${t}</button>`).join('')}</div>
       <span class="sp"></span>
       <button class="btn sm" onclick="avExcel()">${ic('dl',16)} Excel</button>
-      ${yaz ? `<button class="btn sm p" onclick="avModal()">${ic('plus',16)} Avans</button>` : ''}</div>
+      ${yaz ? `<button class="btn sm" onclick="avModal(null,'ceza')">${ic('plus',16)} Ceza</button><button class="btn sm p" onclick="avModal()">${ic('plus',16)} Avans</button>` : ''}</div>
     ${d.uyarilar.length ? `<div class="card" style="border-left:4px solid #e9b949"><h2>Dikkat edilmesi gerekenler (${d.uyarilar.length})</h2>
       ${d.uyarilar.map(u => `<div class="note ${u.tur==='kritik'?'b':'w'}" style="margin-bottom:8px">${esc(u.mesaj)}</div>`).join('')}</div>` : ''}
     <div class="kpis">
-      <div class="kpi"><div class="l">Açık avans</div><div class="v num">${acik.length}</div><div class="h">${new Set(acik.map(a=>a.personelId)).size} personel</div></div>
+      <div class="kpi"><div class="l">Açık kayıt</div><div class="v num">${acik.length}</div><div class="h">${acik.length - acikCeza} avans · ${acikCeza} ceza · ${new Set(acik.map(a=>a.personelId)).size} personel</div></div>
       <div class="kpi"><div class="l">Açık bakiye</div><div class="v num" style="font-size:22px">${tl0(acik.reduce((s,a)=>s+a.kalan,0))}<small>TL</small></div><div class="h">kesilecek toplam</div></div>
       <div class="kpi"><div class="l">${ptAyAd(AV_AY)} kesilecek</div><div class="v num" style="font-size:22px">${tl0(planlanan)}<small>TL</small></div><div class="h">${ayT.filter(x=>x.t).length} kesinti${ayT.some(x=>!x.t)?` · ${ayT.filter(x=>!x.t).length} serbest girilmedi`:''}</div></div>
       <div class="kpi"><div class="l">${ptAyAd(AV_AY)} kesildi</div><div class="v num" style="font-size:22px">${isaretli.length}<small>/ ${ayT.filter(x=>x.t).length}</small></div><div class="h">${bekleyen.length ? `<span style="color:var(--warn)">${bekleyen.length} taksit işaretlenmedi</span>` : ayT.length ? 'hepsi işaretlendi' : '—'}</div></div>
     </div>
     <div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">${ptAyAd(AV_AY)} maaşından kesilecekler</h2><span class="sp"></span>
         ${yaz && bekleyen.length ? `<button class="btn sm p" onclick="avToplu()">${ic('ok',16)} Tümünü kesildi işaretle (${bekleyen.length})</button>` : ''}</div>
-      ${ayT.length ? `<div class="avl">${ayT.map(({a,t}) => `<div class="avli"><div class="row" style="gap:8px"><div style="flex:1;min-width:0"><b>${esc(avKisi(a.personelId).ad)}</b><div class="small muted">${esc(avKisi(a.personelId).birim)} · ${avTaksitYazi(a,t)} · avans ${fmt(a.tarih)} · kalan ${tl(a.kalan)}</div></div><b class="num">${t ? tl(t.kesildi?t.kesilen:t.tutar) : '—'}</b></div>
-          <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${avDurum(t)}<span class="sp"></span>${yaz ? avIslem(a,t,true) : ''}</div>
+      ${ayT.length ? `<div class="avl">${ayT.map(({a,t}) => `<div class="avli"><div class="row" style="gap:8px"><div style="flex:1;min-width:0"><b>${esc(avKisi(a.personelId).ad)}</b>${a.tur==='ceza'?' <span class="chip reddedildi">Ceza</span>':''}<div class="small muted">${esc(avKisi(a.personelId).birim)} · ${avTaksitYazi(a,t)} · ${avTurAd(a)} ${fmt(a.tarih)} · kalan ${tl(a.kalan)}</div></div><b class="num">${t ? tl(t.kesildi?t.kesilen:t.tutar) : '—'}</b></div>
+          <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${avDurum(t,a)}<span class="sp"></span>${yaz ? avIslem(a,t,true) : ''}</div>
           ${t&&t.not?`<div class="small muted" style="margin-top:4px">${esc(t.not)}</div>`:''}</div>`).join('')}<div class="avli" style="background:var(--navy-l)"><div class="row"><b>Toplam</b><span class="sp"></span><b class="num">${tl(planlanan)}</b></div></div></div>
-      <div class="avt" style="overflow-x:auto"><table class="tbl" style="min-width:620px"><thead><tr><th>Personel</th><th>Avans</th><th>Taksit</th><th class="r">Tutar</th><th>Durum</th>${yaz?'<th></th>':''}</tr></thead><tbody>
+      <div class="avt" style="overflow-x:auto"><table class="tbl" style="min-width:620px"><thead><tr><th>Personel</th><th>Kayıt</th><th>Taksit</th><th class="r">Tutar</th><th>Durum</th>${yaz?'<th></th>':''}</tr></thead><tbody>
         ${ayT.map(({a,t}) => `<tr><td><b>${esc(avKisi(a.personelId).ad)}</b><div class="small muted">${esc(avKisi(a.personelId).birim)}</div></td>
-          <td class="small">${fmt(a.tarih)} · ${tl(a.tutar)} TL<div class="muted">kalan ${tl(a.kalan)}</div></td><td class="num">${avTaksitYazi(a,t)}</td><td class="r num"><b>${t ? tl(t.kesildi?t.kesilen:t.tutar) : '—'}</b></td>
-          <td>${avDurum(t)}${t&&t.not?`<div class="small muted">${esc(t.not)}</div>`:''}</td>
+          <td class="small">${a.tur==='ceza'?'<span class="chip reddedildi">Ceza</span> ':''}${fmt(a.tarih)} · ${tl(a.tutar)} TL<div class="muted">kalan ${tl(a.kalan)}</div></td><td class="num">${avTaksitYazi(a,t)}</td><td class="r num"><b>${t ? tl(t.kesildi?t.kesilen:t.tutar) : '—'}</b></td>
+          <td>${avDurum(t,a)}${t&&t.not?`<div class="small muted">${esc(t.not)}</div>`:''}</td>
           ${yaz ? `<td class="r" style="white-space:nowrap">${avIslem(a,t,false)}</td>` : ''}</tr>`).join('')}
         <tr style="background:var(--navy-l)"><td colspan="3"><b>Toplam</b></td><td class="r num"><b>${tl(planlanan)}</b></td><td colspan="${yaz?2:1}"></td></tr>
-      </tbody></table></div>` : `<div class="empty">${ptAyAd(AV_AY)} için kesilecek avans taksiti yok.</div>`}
-      ${yaz && ayT.length ? '<p class="small muted" style="margin:8px 0 0">Bordroda farklı tutar kesildiyse "Farklı tutar"ı kullanın; kalan bakiye sonraki taksitlere yeniden dağıtılır. Bu ay hiç kesilmediyse "Ertele" taksiti planın sonuna taşır. Serbest avanslarda her ay "Kesinti gir" ile kesilen tutarı yazın.</p>' : ''}
+      </tbody></table></div>` : `<div class="empty">${ptAyAd(AV_AY)} için kesilecek taksit yok.</div>`}
+      ${yaz && ayT.length ? '<p class="small muted" style="margin:8px 0 0">Bordroda farklı tutar kesildiyse ya da not yazmak isterseniz "Farklı / not"u kullanın; kalan bakiye sonraki taksitlere yeniden dağıtılır. Bu ay hiç kesilmediyse "Ertele" taksiti planın sonuna taşır. Serbest avanslarda her ay "Kesinti gir" ile kesilen tutarı yazın.</p>' : ''}
     </div>
     <div class="filters">
       <div class="seg">${[['acik','Açık'],['kapali','Kapanan'],['tumu','Tümü']].map(([k,t]) => `<button class="${AV_F.durum===k?'on':''}" onclick="AV_F.durum='${k}';render()">${t}</button>`).join('')}</div>
       <input class="search" id="avq" placeholder="İsim ara…" value="${esc(AV_F.q)}" oninput="AV_F.q=this.value;avAraYenile()">
     </div>
-    ${liste.length ? liste.map(a => avKart(a, yaz, false)).join('') : `<div class="card empty">${d.avanslar.length ? 'Bu filtrede avans yok.' : 'Henüz avans girilmedi.'}</div>`}`;
+    ${liste.length ? liste.map(a => avKart(a, yaz, false)).join('') : `<div class="card empty">${d.avanslar.length ? 'Bu filtrede kayıt yok.' : 'Henüz avans ya da ceza girilmedi.'}</div>`}`;
 }
 const avTaksitYazi = (a,t) => !t || !a.taksit ? 'Serbest' : t.elle ? 'Ek kesinti' : `${t.sira} / ${a.taksitler.length}`;
-const avDurum = t => !t ? '<span class="chip n">Bu ay girilmedi</span>' : t.kesildi ? `<span class="chip onaylandi">Kesildi${Math.abs(t.kesilen-t.tutar)>0.009?' · '+tl(t.kesilen):''}</span>` : '<span class="chip bekliyor">İşaretlenmedi</span>';
+const avBakanlik = (a,t) => a && a.tur === 'ceza' && t && t.kesildi ? (t.yatirildi ? ` <span class="chip onaylandi" title="Bakanlık ücret kesme cezası hesabına yatırıldı">Hesaba yatırıldı ${fmt(t.yatirildi)}</span>` : ' <span class="chip flag" title="Kesilen ceza 1 ay içinde Bakanlık hesabına yatırılmalı">Hesaba yatırılmadı</span>') : '';
+const avDurum = (t, a) => (!t ? '<span class="chip n">Bu ay girilmedi</span>' : t.kesildi ? `<span class="chip onaylandi">Kesildi${Math.abs(t.kesilen-t.tutar)>0.009?' · '+tl(t.kesilen):''}</span>` : '<span class="chip bekliyor">İşaretlenmedi</span>') + avBakanlik(a, t);
 const avIslem = (a,t,kisa) => !t ? `<button class="btn sm" onclick="avKesintiModal('${a.id}','${AV_AY}')">Kesinti gir</button>`
-  : t.kesildi ? `<button class="btn ghost sm" onclick="avIsaretle('${t.id}',false)">${t.elle?'Sil':'Geri al'}</button>`
-  : `<button class="btn sm" onclick="avIsaretle('${t.id}',true)">Kesildi</button> <button class="btn ghost sm" onclick="avKesildiFarkli('${t.id}',${t.tutar})">${kisa?'Farklı':'Farklı tutar'}</button> <button class="btn ghost sm" onclick="avErtele('${t.id}')">Ertele</button>`;
+  : t.kesildi ? `<button class="btn ghost sm" onclick="avDetay('${a.id}','${t.id}')">${ic('edit',14)} ${a.tur==='ceza'&&!t.yatirildi?'Hesap / not':'Not / geri al'}</button>`
+  : `<button class="btn sm" onclick="avIsaretle('${t.id}',true)">Kesildi</button> <button class="btn ghost sm" onclick="avFarkliModal('${t.id}')">${kisa?'Farklı':'Farklı / not'}</button> <button class="btn ghost sm" onclick="avErteleModal('${t.id}')">Ertele</button>`;
 function avAraYenile(){
   const pos = document.activeElement && document.activeElement.selectionStart;
   render(); const s = document.getElementById('avq'); if (s){ s.focus(); try{ s.setSelectionRange(pos,pos); }catch(e){} }
 }
 function avKart(a, yaz, kendi){
   const p = avKisi(a.personelId), yz = a.tutar ? Math.min(100, a.kesilen / a.tutar * 100) : 0;
-  const dur = a.durum === 'iptal' ? ['İptal','n'] : a.durum === 'kapandi' ? ['Kapandı','n'] : ['Açık','bekliyor'];
+  const dur = a.durum === 'iptal' ? ['İptal','n'] : a.durum === 'kapandi' ? ['Kapandı','n'] : a.durum === 'vazgecildi' ? ['Vazgeçildi','n'] : ['Açık','bekliyor'];
+  const ceza = a.tur === 'ceza', yatmayan = ceza ? a.taksitler.filter(t => t.kesildi && !t.yatirildi).reduce((s,t)=>s+t.kesilen,0) : 0;
   return `<div class="card">
     <div class="row" style="align-items:flex-start">
       <div style="flex:1;min-width:0">${kendi ? '' : `<h2 style="margin:0">${esc(p.ad)}</h2><div class="small muted">${esc(p.birim)} · ${esc(p.gorev||'')}${p.aktif===false?' · <b>İşten ayrıldı</b>':''}</div>`}
-        <div style="margin-top:${kendi?0:8}px"><b>${tl(a.tutar)} TL</b> avans · ${fmt(a.tarih)} · ${a.odemeSekli==='havale'?'Havale':'Nakit'} · ${!a.taksit ? 'serbest geri ödeme' : a.taksit === 1 ? 'tek seferde' : a.taksit + ' taksit'} <span class="chip ${dur[1]}">${dur[0]}</span></div>
-        ${a.aciklama ? `<div class="small muted">${esc(a.aciklama)}</div>` : ''}</div>
-      ${yaz ? `<div class="row" style="gap:6px">${a.durum==='aktif'?`<button class="btn sm" onclick="avKesintiModal('${a.id}')">${ic('plus',16)} Kesinti ekle</button>`:''}<button class="btn ghost sm" onclick="avModal('${a.id}')" aria-label="Düzenle">${ic('edit',16)}</button></div>` : ''}
+        <div style="margin-top:${kendi?0:8}px">${ceza ? '<span class="chip reddedildi">Ücret kesme cezası</span> ' : ''}<b>${tl(a.tutar)} TL</b> ${ceza ? '' : 'avans '}· ${fmt(a.tarih)}${ceza ? '' : ' · ' + (a.odemeSekli==='havale'?'Havale':'Nakit')} · ${!a.taksit ? 'serbest kesinti' : a.taksit === 1 ? 'tek seferde' : a.taksit + ' taksit'} <span class="chip ${dur[1]}">${dur[0]}</span></div>
+        ${a.aciklama ? `<div class="small ${ceza?'':'muted'}">${ceza ? '<b>Sebep:</b> ' : ''}${esc(a.aciklama)}</div>` : ''}
+        ${ceza && !kendi ? `<div class="small muted">Dayanak: ${a.dayanak ? esc(a.dayanak) : '<span style="color:var(--warn)">girilmedi</span>'} · Personele bildirim: ${a.bildirimTarihi ? fmt(a.bildirimTarihi) : '<span style="color:var(--warn)">girilmedi</span>'}</div>` : ''}
+        ${ceza && kendi && (a.dayanak || a.bildirimTarihi) ? `<div class="small muted">${[a.dayanak ? 'Dayanak: ' + esc(a.dayanak) : '', a.bildirimTarihi ? 'Bildirim: ' + fmt(a.bildirimTarihi) : ''].filter(Boolean).join(' · ')}</div>` : ''}</div>
+      ${yaz ? `<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.durum==='aktif'?`<button class="btn sm" onclick="avKesintiModal('${a.id}')">${ic('plus',16)} Kesinti ekle</button><button class="btn ghost sm" onclick="avVazgecModal('${a.id}')">Vazgeç</button>`:''}${a.durum==='vazgecildi'?`<button class="btn ghost sm" onclick="avVazgecGeri('${a.id}')">Vazgeçmeyi geri al</button>`:''}<button class="btn ghost sm" onclick="avModal('${a.id}')" aria-label="Düzenle">${ic('edit',16)}</button></div>` : ''}
     </div>
+    ${a.durum === 'vazgecildi' ? `<div class="note" style="margin:10px 0 0"><b>${tl(a.vazgecilen)} TL kesilmekten vazgeçildi</b>${a.kapanisTarih ? ' · ' + fmt(a.kapanisTarih) : ''}${a.kapanisKim ? ' · ' + esc(a.kapanisKim) : ''}${a.kapanisNot ? `<div class="small">${esc(a.kapanisNot)}</div>` : ''}</div>` : ''}
     <div style="margin:10px 0 4px;height:8px;border-radius:5px;background:var(--bg);overflow:hidden"><div style="height:100%;width:${yz}%;background:var(--navy)"></div></div>
-    <div class="small">Kesilen <b>${tl(a.kesilen)}</b> / ${tl(a.tutar)} TL · Kalan <b>${tl(a.kalan)} TL</b></div>
-    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${a.taksitler.length ? a.taksitler.map(t => `<span class="chip ${t.kesildi?'onaylandi':t.ay<AVD.bugun.slice(0,7)?'flag':'n'}" title="${t.kesildi?'Kesildi':'Kesilecek'}${t.elle?' · elle girildi':''}${t.not?' · '+esc(t.not):''}${yaz&&a.durum!=='iptal'?' · düzenlemek için tıklayın':''}"${yaz&&a.durum!=='iptal'?` style="cursor:pointer" onclick="avChip('${a.id}','${t.id}')"`:''}>${ptAyAd(t.ay)}: ${tl(t.kesildi?t.kesilen:t.tutar)}${t.kesildi?' ✓':''}</span>`).join('') : '<span class="small muted">Henüz kesinti girilmedi.</span>'}</div>
+    <div class="small">Kesilen <b>${tl(a.kesilen)}</b> / ${tl(a.tutar)} TL · Kalan <b>${tl(a.kalan)} TL</b>${yatmayan && !kendi ? ` · <span style="color:var(--warn)">${tl(yatmayan)} TL Bakanlık hesabına yatırılmadı</span>` : ''}</div>
+    <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${a.taksitler.length ? a.taksitler.map(t => `<span class="chip ${t.kesildi?'onaylandi':t.ay<AVD.bugun.slice(0,7)?'flag':'n'}" title="${t.kesildi?'Kesildi':'Kesilecek'}${t.elle?' · elle girildi':''}${ceza&&t.kesildi?(t.yatirildi?' · Bakanlık hesabına yatırıldı':' · Bakanlık hesabına yatırılmadı'):''}${t.not?' · '+esc(t.not):''}${yaz&&a.durum!=='iptal'?' · düzenlemek için tıklayın':''}"${yaz&&a.durum!=='iptal'?` style="cursor:pointer" onclick="avChip('${a.id}','${t.id}')"`:''}>${ptAyAd(t.ay)}: ${tl(t.kesildi?t.kesilen:t.tutar)}${t.kesildi?' ✓':''}${t.not?' ✎':''}</span>`).join('') : '<span class="small muted">Henüz kesinti girilmedi.</span>'}</div>
+    ${a.taksitler.some(t => t.not) ? `<div class="small muted" style="margin-top:6px">${a.taksitler.filter(t => t.not).map(t => `<div>${ptAyAd(t.ay)}: ${esc(t.not)}</div>`).join('')}</div>` : ''}
   </div>`;
 }
 
 /* Avans ekle / düzenle */
-function avModal(id){
-  const a = id ? AVD.avanslar.find(x => x.id === id) : {personelId:'', tarih:TODAY_ISO, tutar:'', odemeSekli:'nakit', taksit:1, ilkAy:TODAY_ISO.slice(0,7), aciklama:'', taksitler:[]};
+function avModal(id, tur){
+  const a = id ? AVD.avanslar.find(x => x.id === id) : {personelId:'', tarih:TODAY_ISO, tutar:'', odemeSekli:'nakit', taksit:1, ilkAy:TODAY_ISO.slice(0,7), aciklama:'', taksitler:[], tur: tur || 'avans', dayanak:'', bildirimTarihi:''};
   const kisiler = AVD.kisiler.filter(p => p.aktif || p.id === a.personelId).sort((x,y)=>x.ad.localeCompare(y.ad,'tr'));
   const kesilmis = a.taksitler.filter(t => t.kesildi).length;
-  modal(id ? 'Avansı düzenle' : 'Yeni avans', `
+  modal(id ? 'Kaydı düzenle' : (a.tur === 'ceza' ? 'Yeni ceza' : 'Yeni avans'), `
     <div class="f">
+      <div class="fld"><label>Tür</label><div class="seg" id="av_tur">${[['avans','Avans'],['ceza','Ücret kesme cezası']].map(([k,t]) => `<button type="button" data-v="${k}" class="${a.tur===k?'on':''}" onclick="avTurSec('${k}')">${t}</button>`).join('')}</div></div>
       <div class="fld"><label>Personel</label><select id="av_p" ${kesilmis?'disabled':''}><option value="">Seçin…</option>${kisiler.map(p=>`<option value="${p.id}" ${p.id===a.personelId?'selected':''}>${esc(p.ad)} · ${esc(p.birim)}</option>`).join('')}</select></div>
       <div class="f2">
-        <div class="fld"><label>Avans tarihi</label><input type="date" id="av_t" value="${a.tarih||''}"></div>
+        <div class="fld"><label id="av_tl">${a.tur==='ceza'?'Ceza tarihi':'Avans tarihi'}</label><input type="date" id="av_t" value="${a.tarih||''}"></div>
         <div class="fld"><label>Tutar (TL)</label><input id="av_tut" inputmode="decimal" value="${a.tutar?tl(a.tutar):''}" oninput="avOnizle()"></div>
       </div>
       <div class="f2">
-        <div class="fld"><label>Ödeme şekli</label><select id="av_o"><option value="nakit" ${a.odemeSekli!=='havale'?'selected':''}>Nakit</option><option value="havale" ${a.odemeSekli==='havale'?'selected':''}>Havale</option></select></div>
+        <div class="fld" id="av_ow"><label>Ödeme şekli</label><select id="av_o"><option value="nakit" ${a.odemeSekli!=='havale'?'selected':''}>Nakit</option><option value="havale" ${a.odemeSekli==='havale'?'selected':''}>Havale</option></select></div>
         <div class="fld"><label>Geri ödeme</label><select id="av_tk" onchange="avOnizle()">${[0,1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<option value="${n}" ${+a.taksit===n?'selected':''}>${n===0?'Serbest (her ay elle)':n===1?'Tek seferde':n+' taksit'}</option>`).join('')}</select></div>
       </div>
       <div class="fld" id="av_ayk"><label>İlk kesinti ayı</label><input type="month" id="av_ay" value="${a.ilkAy}" onchange="avOnizle()"></div>
       <div class="note" id="av_on" style="margin:4px 0 10px"></div>
-      <div class="fld"><label>Açıklama</label><input id="av_ac" value="${esc(a.aciklama||'')}" placeholder="ör. sağlık gideri"></div>
+      <div class="fld"><label id="av_acl">${a.tur==='ceza'?'Sebep (zorunlu, personele bildirilen)':'Açıklama'}</label><input id="av_ac" value="${esc(a.aciklama||'')}" placeholder="${a.tur==='ceza'?'ör. 3 kez geç gelme (tutanaklı)':'ör. sağlık gideri'}"></div>
+      <div id="av_cz" style="${a.tur==='ceza'?'':'display:none'}">
+        <div class="f2"><div class="fld"><label>Dayanak</label><input id="av_da" value="${esc(a.dayanak||'')}" placeholder="ör. İş sözleşmesi md. 9 / Disiplin yönetmeliği"></div>
+          <div class="fld"><label>Personele yazılı bildirim tarihi</label><input type="date" id="av_bt" value="${a.bildirimTarihi||''}"></div></div>
+        <div class="note w" style="margin:0 0 10px;font-size:13px">İş Kanunu 38: ceza yalnızca sözleşmede yazan sebeplerle verilir, sebebiyle birlikte derhal yazılı bildirilir, ayda 2 gündeliği geçemez ve kesilen tutar 1 ay içinde Bakanlık ücret kesme cezası hesabına yatırılır. Sistem bunları uyarı olarak takip eder.</div>
+      </div>
       ${kesilmis ? `<p class="small muted">${kesilmis} kesinti girilmiş; değişiklik yalnızca kalan taksitlere uygulanır.</p>` : '<p class="small muted">Geçmişte yapılmış kesintileri kaydettikten sonra kartın üstündeki "Kesinti ekle" ile ay ay girebilirsiniz.</p>'}
       <button class="btn p block" onclick="avKaydet('${id||''}')">Kaydet</button>
-      ${id && !kesilmis && me().rol === 'admin' ? `<button class="btn bad block" onclick="avSil('${id}')">Avansı sil</button>` : ''}
-      ${id && a.durum !== 'iptal' && kesilmis ? `<button class="btn ghost block" onclick="avKaydet('${id}',true)">Avansı iptal et (kalan taksitler silinir)</button>` : ''}
+      ${id && !kesilmis && me().rol === 'admin' ? `<button class="btn bad block" onclick="avSil('${id}')">Kaydı sil</button>` : ''}
+      ${id && a.durum !== 'iptal' && kesilmis ? `<button class="btn ghost block" onclick="avKaydet('${id}',true)">Yanlış girildi, iptal et (kalan taksitler silinir)</button>` : ''}
     </div>`);
-  avOnizle(a);
+  AV_TUR = a.tur || 'avans'; avTurSec(AV_TUR); avOnizle(a);
+}
+let AV_TUR = 'avans';
+function avTurSec(k){
+  AV_TUR = k; const g = x => document.getElementById(x), cz = k === 'ceza';
+  document.querySelectorAll('#av_tur button').forEach(b => b.classList.toggle('on', b.dataset.v === k));
+  if (g('av_cz')) g('av_cz').style.display = cz ? '' : 'none';
+  if (g('av_ow')) g('av_ow').style.visibility = cz ? 'hidden' : '';
+  if (g('av_tl')) g('av_tl').textContent = cz ? 'Ceza tarihi' : 'Avans tarihi';
+  if (g('av_acl')) g('av_acl').textContent = cz ? 'Sebep (zorunlu, personele bildirilen)' : 'Açıklama';
+  const h = document.querySelector('#ov .mh h2'); if (h && !/düzenle/i.test(h.textContent)) h.textContent = cz ? 'Yeni ceza' : 'Yeni avans';
 }
 function avOnizle(a){
   const g = k => document.getElementById(k), el = g('av_on'); if (!el) return;
@@ -2230,20 +2257,68 @@ function avOnizle(a){
 function avKaydet(id, iptal){
   const g = k => document.getElementById(k);
   const eski = id ? AVD.avanslar.find(x => x.id === id) : null;
-  if (iptal && !confirm('Avans iptal edilsin mi? Kesilmiş taksitler kayıtta kalır, kalan taksitler silinir.')) return;
+  if (iptal && !confirm('Kayıt iptal edilsin mi? Kesilmiş taksitler kayıtta kalır, kalan taksitler silinir. (Personelden vazgeçtiyseniz "Vazgeç"i kullanın.)')) return;
   const avans = {id, personelId: eski && eski.taksitler.some(t=>t.kesildi) ? eski.personelId : g('av_p').value, tarih:g('av_t').value, tutar:prSayi(g('av_tut').value),
-    odemeSekli:g('av_o').value, taksit:+g('av_tk').value, ilkAy:g('av_ay').value, aciklama:g('av_ac').value, durum: iptal ? 'iptal' : ''};
+    odemeSekli:g('av_o').value, taksit:+g('av_tk').value, ilkAy:g('av_ay').value, aciklama:g('av_ac').value, durum: iptal ? 'iptal' : '',
+    tur: AV_TUR, dayanak: g('av_da').value, bildirimTarihi: g('av_bt').value};
   if (!avans.personelId){ toast('Personel seçin.', 'warn'); return; }
-  run(async () => { const j = await call('rpAvKaydet', {avans}); closeModal(); avUygula(j); });
+  if (AV_TUR === 'ceza' && !avans.aciklama.trim()){ toast('Cezanın sebebini yazın.', 'warn'); return; }
+  run(async () => avUygula(await call('rpAvKaydet', {avans})));
 }
-function avSil(id){ if (!confirm('Bu avans silinsin mi?')) return; run(async () => { const j = await call('rpAvSil', {id}); closeModal(); avUygula(j); }); }
+function avSil(id){ if (!confirm('Bu kayıt silinsin mi?')) return; run(async () => avUygula(await call('rpAvSil', {id}))); }
 function avIsaretle(taksitId, kesildi){ run(async () => avUygula(await call('rpAvIsaretle', {taksitId, kesildi}))); }
-function avKesildiFarkli(taksitId, plan){
-  const v = prompt('Bordroda kesilen tutar (TL):', tl(plan)); if (v === null) return;
-  const n = prSayi(v); if (!n){ toast('Tutar girin; bu ay hiç kesilmediyse "Ertele"yi kullanın.', 'warn'); return; }
-  run(async () => avUygula(await call('rpAvIsaretle', {taksitId, kesildi:true, kesilen:n})));
+const avBul = tid => { for (const a of AVD.avanslar){ const t = a.taksitler.find(x => x.id === tid); if (t) return {a, t}; } return {}; };
+/* Farklı tutarla ya da notla "kesildi" */
+function avFarkliModal(tid){
+  const {a, t} = avBul(tid); if (!t) return;
+  modal('Kesinti işle', `<p class="sub" style="margin-top:-4px">${esc(avKisi(a.personelId).ad)} · ${ptAyAd(t.ay)} · planlanan ${tl(t.tutar)} TL</p>
+    <div class="f"><div class="fld"><label>Bordroda kesilen tutar (TL)</label><input id="af_t" inputmode="decimal" value="${tl(t.tutar)}"></div>
+      <div class="fld"><label>Açıklama</label><textarea id="af_n" placeholder="ör. Personelin talebiyle yarısı kesildi">${esc(t.not||'')}</textarea></div>
+      <p class="small muted">Farklı tutar kesilirse kalan bakiye sonraki taksitlere yeniden dağıtılır. Hiç kesilmediyse "Ertele"yi, tamamen vazgeçildiyse kartdaki "Vazgeç"i kullanın.</p>
+      <button class="btn p block" onclick="avFarkliKaydet('${tid}')">Kesildi olarak kaydet</button></div>`);
 }
-function avErtele(taksitId){ if (!confirm('Bu taksit bu ay kesilmedi mi? Planın sonuna ertelenecek.')) return; run(async () => avUygula(await call('rpAvErtele', {taksitId}))); }
+function avFarkliKaydet(tid){
+  const n = prSayi(document.getElementById('af_t').value), not = document.getElementById('af_n').value;
+  if (!n){ toast('Tutar girin; bu ay hiç kesilmediyse "Ertele"yi kullanın.', 'warn'); return; }
+  run(async () => avUygula(await call('rpAvIsaretle', {taksitId: tid, kesildi: true, kesilen: n, not})));
+}
+function avErteleModal(tid){
+  const {a, t} = avBul(tid); if (!t) return;
+  modal('Bu ay kesilmedi', `<p class="sub" style="margin-top:-4px">${esc(avKisi(a.personelId).ad)} · ${ptAyAd(t.ay)} · ${tl(t.tutar)} TL</p>
+    <div class="f"><div class="fld"><label>Neden kesilmedi? (isteğe bağlı)</label><textarea id="ae_n" placeholder="ör. Personel izinde, bir sonraki aya kaldı"></textarea></div>
+      <p class="small muted">Taksit planın sonuna ertelenir.</p>
+      <button class="btn p block" onclick="avErtele('${tid}')">Ertele</button></div>`);
+}
+function avErtele(tid){ const n = document.getElementById('ae_n'); run(async () => avUygula(await call('rpAvErtele', {taksitId: tid, not: n ? n.value : ''}))); }
+/* Kesilmiş bir satır: not, Bakanlık hesabı (ceza), geri al */
+function avDetay(id, tid){
+  const a = AVD.avanslar.find(x => x.id === id), t = a && a.taksitler.find(x => x.id === tid); if (!t) return;
+  const ceza = a.tur === 'ceza';
+  modal(`${ptAyAd(t.ay)} kesintisi`, `<p class="sub" style="margin-top:-4px">${esc(avKisi(a.personelId).ad)} · ${ceza?'ceza':'avans'} ${fmt(a.tarih)} · kesilen <b>${tl(t.kesilen)} TL</b>${t.isaretleyen?' · '+esc(t.isaretleyen):''}</p>
+    <div class="f"><div class="fld"><label>Açıklama</label><textarea id="ad_n">${esc(t.not||'')}</textarea></div>
+      ${ceza ? `<label class="row" style="gap:8px;margin:2px 0 8px;cursor:pointer"><input type="checkbox" id="ad_y" ${t.yatirildi?'checked':''} onchange="document.getElementById('ad_yw').style.display=this.checked?'':'none'" style="width:20px;height:20px"> <b>Bakanlık ücret kesme cezası hesabına yatırıldı</b></label>
+        <div class="fld" id="ad_yw" style="${t.yatirildi?'':'display:none'}"><label>Yatırma tarihi</label><input type="date" id="ad_yt" value="${t.yatirildi||TODAY_ISO}"></div>` : ''}
+      <button class="btn p block" onclick="avDetayKaydet('${tid}',${ceza})">Kaydet</button>
+      <button class="btn ghost block" onclick="if(confirm('${ptAyAd(t.ay)} kesintisi (${tl(t.kesilen)} TL) ${t.elle?'silinsin':'geri alınsın'} mi?'))avIsaretle('${tid}',false)">${t.elle?'Bu kesintiyi sil':'Kesildi işaretini geri al'}</button></div>`);
+}
+function avDetayKaydet(tid, ceza){
+  const g = x => document.getElementById(x), q = {taksitId: tid, not: g('ad_n').value};
+  if (ceza) q.yatirildi = g('ad_y').checked ? (g('ad_yt').value || TODAY_ISO) : '';
+  run(async () => avUygula(await call('rpAvNot', q)));
+}
+/* Vazgeç: kalan bakiye kesilmeyecek, sebebi zorunlu */
+function avVazgecModal(id){
+  const a = AVD.avanslar.find(x => x.id === id); if (!a) return;
+  modal('Kesilmekten vazgeç', `<p class="sub" style="margin-top:-4px">${esc(avKisi(a.personelId).ad)} · ${a.tur==='ceza'?'ceza':'avans'} ${fmt(a.tarih)} · ${tl(a.tutar)} TL</p>
+    <div class="note" style="margin:0 0 10px">Kesilen <b>${tl(a.kesilen)} TL</b> kayıtta kalır. Kalan <b>${tl(a.kalan)} TL</b> artık kesilmez ve kayıt "Vazgeçildi" olarak kapanır.</div>
+    <div class="f"><div class="fld"><label>Vazgeçme sebebi (zorunlu)</label><textarea id="av_vz" placeholder="ör. Ali Bey'in onayıyla, personel durumu düzeltti"></textarea></div>
+      <button class="btn p block" onclick="avVazgec('${id}')">Vazgeç ve kapat</button></div>`);
+}
+function avVazgec(id){
+  const n = document.getElementById('av_vz').value.trim(); if (n.length < 3){ toast('Vazgeçme sebebini yazın.', 'warn'); return; }
+  run(async () => avUygula(await call('rpAvVazgec', {id, aciklama: n})));
+}
+function avVazgecGeri(id){ if (!confirm('Vazgeçme geri alınsın mı? Kalan bakiye yeniden kesilecek şekilde planlanır.')) return; run(async () => avUygula(await call('rpAvVazgec', {id, geriAl: true}))); }
 function avToplu(){ if (!confirm(`${ptAyAd(AV_AY)} ayının işaretlenmemiş tüm taksitleri planlanan tutarla "kesildi" olarak işaretlensin mi?`)) return; run(async () => avUygula(await call('rpAvToplu', {ay: AV_AY}))); }
 function avExcel(){ run(async () => { const j = await call('rpAvExcel', {ay: AV_AY}); icIndir(j.dosya, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }); }
 
@@ -2253,14 +2328,14 @@ function avKesintiModal(id, ay){
   ay = ay || AV_AY;
   const plan = a.taksitler.find(t => !t.kesildi && t.ay === ay);
   modal('Kesinti ekle', `
-    <p class="sub" style="margin-top:-4px">${esc(avKisi(a.personelId).ad)} · ${tl(a.tutar)} TL avans (${fmt(a.tarih)}) · kalan <b>${tl(a.kalan)} TL</b></p>
+    <p class="sub" style="margin-top:-4px">${esc(avKisi(a.personelId).ad)} · ${tl(a.tutar)} TL ${a.tur==='ceza'?'ceza':'avans'} (${fmt(a.tarih)}) · kalan <b>${tl(a.kalan)} TL</b></p>
     <div class="f">
       <div class="f2">
         <div class="fld"><label>Kesinti ayı</label><input type="month" id="ak_ay" value="${ay}" min="${String(a.tarih).slice(0,7)}" onchange="avKesintiPlan('${id}')"></div>
         <div class="fld"><label>Kesilen tutar (TL)</label><input id="ak_tut" inputmode="decimal" value="${plan?tl(plan.tutar):''}"></div>
       </div>
       <div class="note" id="ak_on" style="margin:4px 0 10px"></div>
-      <div class="fld"><label>Not</label><input id="ak_not" placeholder="ör. Ekim bordrosundan kesildi"></div>
+      <div class="fld"><label>Açıklama</label><textarea id="ak_not" placeholder="ör. Ekim bordrosundan kesildi"></textarea></div>
       <button class="btn p block" onclick="avKesintiKaydet('${id}')">Kaydet</button>
     </div>`);
   avKesintiPlan(id);
@@ -2275,12 +2350,12 @@ function avKesintiPlan(id){
 function avKesintiKaydet(id){
   const g = k => document.getElementById(k), tutar = prSayi(g('ak_tut').value);
   if (!tutar){ toast('Kesilen tutarı girin.', 'warn'); return; }
-  run(async () => { const j = await call('rpAvKesinti', {avansId:id, ay:g('ak_ay').value, tutar, not:g('ak_not').value}); closeModal(); avUygula(j); });
+  run(async () => avUygula(await call('rpAvKesinti', {avansId:id, ay:g('ak_ay').value, tutar, not:g('ak_not').value})));
 }
 function avChip(id, tid){
   const a = AVD.avanslar.find(x => x.id === id), t = a && a.taksitler.find(x => x.id === tid); if (!t) return;
   if (!t.kesildi) return avKesintiModal(id, t.ay);
-  if (confirm(`${ptAyAd(t.ay)} kesintisi (${tl(t.kesilen)} TL) ${t.elle ? 'silinsin' : 'geri alınsın'} mi?`)) avIsaretle(tid, false);
+  avDetay(id, tid);
 }
 
 /* ---------- MAAŞ (yalnızca MAAS_YETKILI) ---------- */
